@@ -132,6 +132,7 @@ hero = {
  'idle':  strip('hero',(25,50,680,208),5,E),
  'walk':  strip('hero',(700,50,1440,208),6,E),
  'run':   strip('hero',(10,255,690,408),5,E),
+ 'jump':  strip('hero',(730,262,1525,415),6,E),
  'attack':strip('hero',(15,468,995,618),6,E),
  'skill': strip('hero',(995,468,1535,632),3,E),
  'hurt':  strip('hero',(15,665,580,815),4,E),
@@ -222,3 +223,69 @@ for i,box in enumerate([(1013,726,1142,842),(1124,726,1252,842),(1235,726,1365,8
     pass
 save_crop('charscreen',(1015,728,1138,842), f'{OUT}/ui/icon_slash.png',(96,88))
 save_crop('charscreen',(1325,728,1448,842), f'{OUT}/ui/icon_power.png',(96,88))
+
+
+# ---------------- jump / dash buttons for the phone (made from Zen's own frames) ----------------
+from PIL import ImageDraw
+def round_button(frame, path, lines=False, arrow=False):
+    S = 200
+    b = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(b)
+    d.ellipse((4, 4, S - 4, S - 4), fill=(74, 66, 54, 255), outline=(200, 178, 130, 255), width=8)
+    d.ellipse((18, 18, S - 18, S - 18), outline=(110, 98, 80, 255), width=3)
+    im = frame[0]; k = 140 / max(im.width, im.height); im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+    if lines:
+        for y, w in ((80, 46), (104, 60), (128, 40)):
+            d.line((26, y, 26 + w, y), fill=(240, 220, 170, 255), width=6)
+    if arrow:
+        d.polygon([(158, 40), (178, 70), (138, 70)], fill=(250, 214, 110, 255)); d.rectangle((152, 68, 164, 104), fill=(250, 214, 110, 255))
+    b.alpha_composite(im, ((S - im.width) // 2 + (14 if lines else 0), (S - im.height) // 2 + 4))
+    b.save(path, optimize=True)
+round_button(hero['jump'][2], f'{OUT}/ui/ctl_jump.png', arrow=True)
+round_button(hero['run'][1], f'{OUT}/ui/ctl_dash.png', lines=True)
+
+# ---------------- tab buttons: clear the parchment corners ----------------
+PARCH = np.array([250, 215, 165])
+def clear_corners(path, ref=None, D=60):
+    a = np.array(Image.open(path).convert('RGBA')).astype(np.int32); rgb = a[..., :3]
+    if ref is None: ref = PARCH
+    passable = (np.abs(rgb - ref).sum(-1) < D) | (a[..., 3] < 40)
+    lab, _ = nd.label(passable)
+    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    bg = np.isin(lab, list(edge)); a[..., 3][bg] = 0
+    soft = nd.binary_dilation(bg) & ~bg; a[..., 3][soft] = np.minimum(a[..., 3][soft], 150)
+    Image.fromarray(a.astype(np.uint8), 'RGBA').save(path, optimize=True)
+for n, (a_, b_) in zip(names, ys):
+    clear_corners(f'{OUT}/ui/btn_{n}.png')
+    crop = Image.fromarray(imgs['buttons']).crop((835, a_, 1420, b_)).resize((400, 78), Image.LANCZOS)
+    crop.save(f'{OUT}/ui/btn_{n}_on.png')
+    edge_px = np.array(crop)[:, list(range(3)) + list(range(397, 400))].reshape(-1, 3)
+    clear_corners(f'{OUT}/ui/btn_{n}_on.png', ref=np.median(edge_px, axis=0), D=40)
+
+# ---------------- character screen pieces (from the character screen mock-up) ----------------
+os.makedirs(f'{OUT}/ui/cs', exist_ok=True)
+cs = Image.fromarray(imgs['charscreen'])
+for i, n in enumerate(['hp', 'mp', 'atk', 'def', 'spd']):
+    cs.crop((994, 92 + i * 44, 1032, 130 + i * 44)).save(f'{OUT}/ui/cs/st_{n}.png', optimize=True)
+for i, n in enumerate(['crit', 'acc', 'eva', 'resfire', 'resice']):
+    cs.crop((1337, 92 + i * 44, 1375, 130 + i * 44)).save(f'{OUT}/ui/cs/st_{n}.png', optimize=True)
+for r, (y0, y1) in enumerate([(414, 516), (525, 627)]):
+    for k, (x0, x1) in enumerate([(993, 1094), (1103, 1204), (1213, 1314)]):
+        cs.crop((x0 + 8, y0 + 8, x1 - 8, y1 - 8)).save(f'{OUT}/ui/cs/eq{r * 3 + k}.png', optimize=True)
+for k, (x0, x1) in enumerate([(1013, 1141), (1168, 1296), (1323, 1451), (1478, 1606)]):
+    cs.crop((x0, 725, x1, 838)).save(f'{OUT}/ui/cs/sk{k}.png', optimize=True)
+cs.crop((1575, 15, 1658, 97)).save(f'{OUT}/ui/cs/close.png', optimize=True)
+cs.crop((18, 12, 162, 152)).save(f'{OUT}/ui/cs/compass.png', optimize=True)
+clear_corners(f'{OUT}/ui/cs/close.png', ref=np.array([240, 220, 190]), D=70)
+clear_corners(f'{OUT}/ui/cs/compass.png', ref=np.array([240, 220, 190]), D=70)
+cs.crop((290, 0, 965, 760)).resize((560, 630), Image.LANCZOS).save(f'{OUT}/ui/cs/zen_full.jpg', quality=84)
+
+# ---------------- app icons for the phone gamepad (installable, full screen) ----------------
+face = hero_face = Image.open(f'{OUT}/sprites/portraits.png')
+pm = json.load(open(f'{OUT}/sprites/portraits.json'))['anims']['face'][0]
+f0 = face.crop((pm[0], pm[1], pm[0] + pm[2], pm[1] + pm[3]))
+for size in (192, 512):
+    ic = Image.new('RGBA', (size, size), (42, 26, 12, 255))
+    k = size * 0.9 / max(f0.size); ff = f0.resize((int(f0.width * k), int(f0.height * k)), Image.LANCZOS)
+    ic.alpha_composite(ff, ((size - ff.width) // 2, size - ff.height))
+    ic.convert('RGB').save(f'{OUT}/ui/icon-{size}.png', optimize=True)
+print('ui done')

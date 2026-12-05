@@ -10,19 +10,23 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
 
 1. Open the game on the TV. The title screen shows a QR code and a 5-letter room code.
 2. Scan the QR code with your phone (or open `controller.html` and type the code).
-3. Hold the phone sideways: stick on the left, buttons on the right.
-4. Press ⚔ to start.
+3. Hold the phone sideways and tap **Tap to start**: the gamepad goes fullscreen, locks to landscape and keeps the screen awake.
+   On iPhone (no fullscreen for web pages) use **Share → Add to Home Screen** and open the pad from the home screen;
+   on Android "Add to Home screen"/"Install app" works too. The pad remembers the last room code.
+4. Press ⚔ to start. Zen begins in **Zenithia Town**.
 
 | Phone | Keyboard | TV remote | Action |
 |---|---|---|---|
 | Stick | Arrows / WASD | Arrows | Move (and menu navigation) |
-| ⚔ Sword | J / Space / Enter | OK | Attack (press up to 3× for a combo), confirm |
+| ⚔ Sword | J / Enter | OK | Attack (press up to 3× for a combo), talk, confirm |
+| Jump | Space / 1 | Ch+ | Jump – ground attacks, bites and breath pass under Zen |
+| Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, Zen can't be hit while dashing (short cooldown) |
 | ❄ Blue | K | Red | **Crescent Slash** – piercing ice wave (18 MP) |
 | 🔥 Fire | L | Green | **Flame Burst** – fire ring around Zen (35 MP) |
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
-| ☰ Menu | Esc / M | Back / Blue | Character screen (pause) |
+| ☰ Menu | Esc / M | Back | Character screen (pause) |
 
-USB/Bluetooth gamepads also work. The phone vibrates when Zen is hit and shows HP/MP, potions and skill cooldowns.
+USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when Zen is hit and shows HP/MP, potions and skill cooldowns.
 
 ## Character screen
 
@@ -37,6 +41,11 @@ not playable yet.
 
 ## Content
 
+- **Zenithia Town** (hub): talk to Pip, the hooded traveller, Healer Mira (heals you and refills potions) and the
+  castle guard, read the signpost, check the market stall. Leave by the **south bridge** for the Whispering Ruins;
+  the guard opens the **castle gate** to the Sky Temple once the ruins are cleared. After each level you return here.
+  In a level, Options → "Retreat to town" leaves early. The town is built from `art/town.png` by `tools/build_town.py`.
+  Meteors and flying enemies can still hit a jumping Zen – dash out of the way instead.
 - **Level 1 – Whispering Ruins** (forest): slimes, poison slimes, wolves, bees, shroomlings → boss **King Slime** (hops, slams, summons slimes, bursts into slimes).
 - **Level 2 – Sky Temple**: skeletons, bone archers, ghosts, imp bats, dark slimes, stone golem → boss **Ancient Dragon** (claw, fire breath, meteor rain).
 - EXP and level-ups, crits, potion drops, combo attacks, two skills.
@@ -66,4 +75,6 @@ PeerJS's free cloud server is used only for the handshake. Best on the same Wi-F
 ```
 pip install pillow numpy scipy
 python3 tools/build_assets.py art assets
+pip install opencv-python-headless
+python3 tools/build_town.py art assets
 ```

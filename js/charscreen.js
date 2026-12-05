@@ -140,20 +140,28 @@ var CharScreen = {
   },
 
   questBox: function () {
-    var h = G.hero, L = G.level, rows = [['Area', L.name], ['Wave', Math.max(1, G.wave + 1) + ' / ' + L.waves.length], ['Monsters defeated', G.kills]];
-    return this.box('Quest', '<p class="cs-quest">' + L.quest + '</p>' + rows.map(function (r) {
+    var L = G.level, P = Town.progress;
+    var quest = L.town ? Town.objective() + '.' : L.quest;
+    var rows = L.town
+      ? [['Area', L.name], ['Whispering Ruins', P.ruins ? '✔ Cleared' : 'Not cleared'], ['Sky Temple', P.temple ? '✔ Cleared' : P.ruins ? 'Not cleared' : 'Locked']]
+      : [['Area', L.name], ['Wave', Math.max(1, G.wave + 1) + ' / ' + L.waves.length], ['Monsters defeated', G.kills]];
+    return this.box('Quest', '<p class="cs-quest">' + quest + '</p>' + rows.map(function (r) {
       return '<div class="cs-row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
     }).join(''), 'cs-full');
   },
 
   optionsBox: function () {
-    var self = this, opts = ['Sound: ' + (Sfx.on ? 'On' : 'Off'), 'Return to title', 'Resume game'];
+    var self = this, opts = this.options();
     var list = opts.map(function (o, i) {
       return '<div class="cs-opt' + (i === self.optSel && self.focus === 'right' ? ' focus' : '') + '">' + o + '</div>';
     }).join('');
     var pair = '<div class="cs-pair"><div class="qr cs-qr" data-qr></div><p>Phone gamepad<br>Room <b data-room-code>' + (Net.roomCode || '').toUpperCase() +
       '</b></p><p class="status' + (Net.isConnected() ? ' ok' : '') + '">' + (Net.isConnected() ? '✔ Connected' : Net.statusText) + '</p></div>';
     return this.box('Options', '<div class="cs-optwrap"><div class="cs-opts">' + list + '</div>' + pair + '</div>', 'cs-full');
+  },
+
+  options: function () {
+    return ['Sound: ' + (Sfx.on ? 'On' : 'Off'), G.level && G.level.town ? 'Return to title' : 'Retreat to town', 'Resume game'];
   },
 
   // ------------------------------------------------------------ input
@@ -184,7 +192,7 @@ var CharScreen = {
         if (Input.pressed('atk')) {
           Sfx.play('confirm');
           if (this.optSel === 0) { Sfx.on = !Sfx.on; changed = true; }
-          else if (this.optSel === 1) { this.focus = 'tabs'; if (this.onQuit) this.onQuit(); return; }
+          else if (this.optSel === 1) { this.focus = 'tabs'; if (G.level.town) { if (this.onQuit) this.onQuit(); } else if (this.onTown) this.onTown(); return; }
           else { this.focus = 'tabs'; if (this.onResume) this.onResume(); return; }
         }
       }

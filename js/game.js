@@ -91,10 +91,12 @@ var G = {
     return [lerp(f.tl, f.bl, t), lerp(f.tr, f.br, t)];
   },
   depthScale: function (y) {
+    if (this.level.town) return 0.8;     // top-down town: no perspective scaling
     var f = this.level.floor;
     return 0.8 + 0.3 * clamp((y - f.top) / (f.bot - f.top), 0, 1);
   },
   clampFloor: function (e) {
+    if (this.level.town) { Town.constrain(e); return; }
     var f = this.level.floor;
     e.y = clamp(e.y, f.top, f.bot);
     var xr = this.floorX(e.y);
@@ -125,8 +127,22 @@ var G = {
     h.hp = h.maxhp; h.mp = h.maxmp; h.cd1 = h.cd2 = h.potCd = 0;
     this.enemies = []; this.shots = []; this.fx = []; this.texts = []; this.marks = []; this.drops = [];
     this.wave = -1; this.waveT = 1.2; this.spawnQueue = []; this.boss = null;
-    this.kills = 0; this.time = 0; this.done = false;
+    this.kills = 0; this.time = 0; this.done = false; this.ghosts = [];
     this.showBanner(this.level.name, 'Level ' + (i + 1));
+  },
+
+  // the town hub: no monsters, villagers to talk to, exits to the levels
+  startTown: function (heroStats, spawn) {
+    this.levelIndex = -1;
+    this.level = Town.level;
+    var h = this.hero = JSON.parse(JSON.stringify(heroStats));
+    h.x = spawn.x; h.y = spawn.y; h.face = spawn.face || 1;
+    h.state = 'idle'; h.t = 0; h.anim = 0; h.inv = 0; h.combo = 0; h.queued = false; h.hitDone = false;
+    h.hp = h.maxhp; h.mp = h.maxmp; h.cd1 = h.cd2 = h.potCd = 0;
+    this.enemies = []; this.shots = []; this.fx = []; this.texts = []; this.marks = []; this.drops = []; this.ghosts = [];
+    this.wave = -1; this.spawnQueue = []; this.boss = null; this.kills = 0; this.time = 0; this.done = true; this.clearT = 0;
+    this.showBanner('Zenithia Town', 'A quiet town below the Sky Temple');
+    Town.enter();
   },
 
   showBanner: function (title, sub) { this.banner = { title: title, sub: sub || '', t: 2.2 }; },
@@ -184,7 +200,9 @@ var G = {
   updateHero: function (dt) {
     var h = this.hero;
     h.t += dt; h.anim += dt;
+    h.px = h.x; h.py = h.y;
     h.inv = Math.max(0, h.inv - dt);
+    h.dashCd = Math.max(0, (h.dashCd || 0) - dt);
     h.cd1 = Math.max(0, h.cd1 - dt); h.cd2 = Math.max(0, h.cd2 - dt); h.potCd = Math.max(0, h.potCd - dt);
     if (h.state !== 'dead') h.mp = Math.min(h.maxmp, h.mp + 4 * dt);
 
@@ -195,6 +213,27 @@ var G = {
     }
 
     if (Input.pressed('pot')) this.usePotion();
+
+    // dash: cancels walking and the recovery of attacks/skills; jump: from standing or walking
+    var canDash = free || h.state === 'jump' || ((h.state === 'attack' || h.state === 'sk1' || h.state === 'sk2') && h.hitDone);
+    if (Input.pressed('dash') && canDash && h.dashCd <= 0) { this.heroDash(); free = false; }
+    else if (Input.pressed('jump') && free) { h.state = 'jump'; h.t = 0; h.anim = 0; Sfx.play('jump'); free = false; }
+
+    if (this.level.town && free && Input.pressed('atk') && Town.tryTalk()) { Input.clear(); free = false; }
+
+    if (h.state === 'dash') {
+      h.x += h.dvx * dt; h.y += h.dvy * dt;
+      h.ghostT = (h.ghostT || 0) - dt;
+      if (h.ghostT <= 0) { h.ghostT = 0.035; this.ghosts.push({ x: h.x, y: h.y, face: h.face, life: 0.22 }); }
+      if (h.t > 0.22) { h.state = 'idle'; h.anim = 0; }
+    } else if (h.state === 'jump') {
+      var jx = Input.x, jy = Input.y;
+      var jsp = 250 * (h.spd / 110) * this.depthScale(h.y);
+      h.x += jx * jsp * dt; h.y += jy * jsp * 0.65 * dt;
+      if (Math.abs(jx) > 0.1) h.face = jx > 0 ? 1 : -1;
+      h.air = h.t > 0.08 && h.t < 0.52;    // airborne: ground attacks pass underneath
+      if (h.t > 0.6) { h.state = 'idle'; h.anim = 0; h.air = false; this.addFx('splash', h.x, h.y + 4, 0.35, 0.25); }
+    }
 
     if (free) {
       var mx = Input.x, my = Input.y, m = Math.sqrt(mx * mx + my * my);
@@ -245,6 +284,17 @@ var G = {
       if (h.t > (h.down ? 0.9 : 0.32)) { h.state = 'idle'; h.anim = 0; }
     }
     this.clampFloor(h);
+  },
+
+  heroDash: function () {
+    var h = this.hero, dx = Input.x, dy = Input.y, m = Math.sqrt(dx * dx + dy * dy);
+    if (m < 0.3) { dx = h.face; dy = 0; m = 1; }
+    dx /= m; dy /= m;
+    if (Math.abs(dx) > 0.1) h.face = dx > 0 ? 1 : -1;
+    var sp = 950 * (h.spd / 110);
+    h.dvx = dx * sp; h.dvy = dy * sp * 0.6;
+    h.state = 'dash'; h.t = 0; h.air = false; h.dashCd = 0.65; h.ghostT = 0; h.queued = false; h.queuedSkill = null;
+    Sfx.play('dash');
   },
 
   heroAttack: function (c) {
@@ -366,9 +416,14 @@ var G = {
     }
   },
 
-  hurtHero: function (raw, fromX, knockdown, element) {
+  // kind: 'meteor' (from above: jumping does not help) or 'air' (flying monster)
+  hurtHero: function (raw, fromX, knockdown, element, kind) {
     var h = this.hero;
     if (h.inv > 0 || h.state === 'dead') return;
+    if (h.state === 'dash' || (h.air && kind !== 'meteor' && kind !== 'air')) {
+      if (!h.evadeT || this.time - h.evadeT > 0.4) { this.text(h.x, h.y - 140, 'Evade!', '#9fe8ff', 26); h.evadeT = this.time; }
+      return;
+    }
     if (Math.random() < h.eva) {            // EVA: dodge
       h.inv = 0.35;
       this.text(h.x, h.y - 130, 'Dodge!', '#bfe9ff', 24);
@@ -444,7 +499,7 @@ var G = {
         if (!e.hitDone && e.t > 0.1) {
           e.hitDone = true;
           var ddx = (h.x - e.x) * e.face;
-          if (ddx > -20 && ddx < d.r + 70 && Math.abs(h.y - e.y) < 30 + d.r * 0.35) this.hurtHero(d.atk, e.x, d.heavy);
+          if (ddx > -20 && ddx < d.r + 70 && Math.abs(h.y - e.y) < 30 + d.r * 0.35) this.hurtHero(d.atk, e.x, d.heavy, null, d.ai === 'fly' ? 'air' : null);
           if (d.heavy) { this.shake = 0.3; Sfx.play('boom'); }
         }
       }
@@ -576,7 +631,7 @@ var G = {
           this.fx.push({ sheet: 'fx', anim: 'meteor', x: k.x, y: k.y, vx: 0, vy: 0, life: 0.35, max: 0.35, scale: 1.4 });
           this.shake = Math.max(this.shake, 0.25); Sfx.play('boom');
           var ddx = h.x - k.x, ddy = (h.y - k.y) * 2.8;
-          if (Math.sqrt(ddx * ddx + ddy * ddy) < k.rx + 15) this.hurtHero(MOBS.dragon.atk * 1.1, k.x, true);
+          if (Math.sqrt(ddx * ddx + ddy * ddy) < k.rx + 15) this.hurtHero(MOBS.dragon.atk * 1.1, k.x, true, null, 'meteor');
         }
         this.marks.splice(m, 1);
       }
@@ -594,6 +649,7 @@ var G = {
       if (x.grow) x.scale += x.grow * dt;
       if (x.life <= 0) this.fx.splice(f, 1);
     }
+    for (var gi = this.ghosts.length - 1; gi >= 0; gi--) { this.ghosts[gi].life -= dt; if (this.ghosts[gi].life <= 0) this.ghosts.splice(gi, 1); }
     for (var t = this.texts.length - 1; t >= 0; t--) {
       var tx = this.texts[t]; tx.life -= dt; tx.y -= 40 * dt;
       if (tx.life <= 0) this.texts.splice(t, 1);
@@ -634,7 +690,7 @@ var G = {
     for (var i = 0; i < this.enemies.length; i++) this.updateEnemy(this.enemies[i], dt);
     this.separate();
     this.updateShots(dt);
-    this.updateWaves(dt);
+    if (this.level.town) Town.update(dt); else this.updateWaves(dt);
   },
 
   // ------------------------------------------------------------ drawing
@@ -692,6 +748,7 @@ var G = {
       ctx.strokeText(tx.s, tx.x, tx.y); ctx.fillStyle = tx.color; ctx.fillText(tx.s, tx.x, tx.y);
     }
     ctx.globalAlpha = 1;
+    if (this.level.town) Town.draw(ctx);
     ctx.restore();
     this.drawHud(ctx);
   },
@@ -703,6 +760,10 @@ var G = {
 
   drawHero: function (ctx) {
     var h = this.hero, s = this.depthScale(h.y), anim = 'idle', idx = 0;
+    for (var g = 0; g < this.ghosts.length; g++) {   // dash afterimages
+      var gh = this.ghosts[g];
+      Assets.draw(ctx, 'hero', 'run', 2, gh.x, gh.y, gh.face < 0, s, gh.life * 2);
+    }
     if (h.inv > 0 && h.state !== 'hurt' && h.state !== 'dead' && Math.floor(h.inv * 14) % 2) return;
     switch (h.state) {
       case 'idle': anim = 'idle'; idx = Math.floor(h.anim * 6) % 5; break;
@@ -714,6 +775,8 @@ var G = {
       case 'sk2': anim = 'skill'; idx = h.t < 0.28 ? 0 : 1; break;
       case 'hurt': anim = 'hurt'; idx = h.down ? (h.t < 0.3 ? 2 : 3) : (h.t < 0.15 ? 0 : 1); break;
       case 'dead': anim = 'death'; idx = Math.min(2, Math.floor(h.t * 3)); break;
+      case 'jump': anim = 'jump'; idx = Math.min(5, Math.floor(h.t / 0.6 * 6)); break;
+      case 'dash': anim = 'run'; idx = 2; break;
     }
     Assets.draw(ctx, 'hero', anim, idx, h.x, h.y, h.face < 0, s);
   },
@@ -811,7 +874,7 @@ var G = {
 
     // area + wave (top right)
     ctx.textAlign = 'right'; ctx.font = 'bold 26px Georgia, serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,15,5,0.85)';
-    var waveTxt = this.wave >= 0 ? 'Wave ' + Math.min(this.wave + 1, this.level.waves.length) + ' / ' + this.level.waves.length : '';
+    var waveTxt = this.level.town ? Town.objective() : this.wave >= 0 ? 'Wave ' + Math.min(this.wave + 1, this.level.waves.length) + ' / ' + this.level.waves.length : '';
     ctx.strokeText(this.level.name, W - 30, 50); ctx.fillStyle = '#fff3d6'; ctx.fillText(this.level.name, W - 30, 50);
     ctx.font = '20px Georgia, serif'; ctx.strokeText(waveTxt, W - 30, 78); ctx.fillText(waveTxt, W - 30, 78);
     // phone link indicator
@@ -821,11 +884,13 @@ var G = {
     ctx.strokeText(pt, W - 30, 104); ctx.fillStyle = on ? '#7dff9a' : '#ffb36b'; ctx.fillText(pt, W - 30, 104);
 
     // skills + potions (bottom right), like the phone layout
-    this.skillIcon(ctx, Assets.images.ctl_sk1, W - 230, H - 62, h.cd1 / SKILLS.sk1.cd, h.mp < SKILLS.sk1.mp, SKILLS.sk1.mp);
-    this.skillIcon(ctx, Assets.images.ctl_sk2, W - 140, H - 62, h.cd2 / SKILLS.sk2.cd, h.mp < SKILLS.sk2.mp, SKILLS.sk2.mp);
-    this.skillIcon(ctx, Assets.images.ctl_pot, W - 320, H - 62, h.potCd, h.potions === 0, null);
-    ctx.font = 'bold 22px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
-    ctx.strokeText('x' + h.potions, W - 296, H - 30); ctx.fillText('x' + h.potions, W - 296, H - 30);
+    if (!(typeof Dialog !== 'undefined' && Dialog.active)) {   // the conversation box covers this corner
+      this.skillIcon(ctx, Assets.images.ctl_sk1, W - 230, H - 62, h.cd1 / SKILLS.sk1.cd, h.mp < SKILLS.sk1.mp, SKILLS.sk1.mp);
+      this.skillIcon(ctx, Assets.images.ctl_sk2, W - 140, H - 62, h.cd2 / SKILLS.sk2.cd, h.mp < SKILLS.sk2.mp, SKILLS.sk2.mp);
+      this.skillIcon(ctx, Assets.images.ctl_pot, W - 320, H - 62, h.potCd, h.potions === 0, null);
+      ctx.font = 'bold 22px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
+      ctx.strokeText('x' + h.potions, W - 296, H - 30); ctx.fillText('x' + h.potions, W - 296, H - 30);
+    }
 
     // boss bar
     var b = this.boss;

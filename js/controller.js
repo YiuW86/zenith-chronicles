@@ -8,6 +8,7 @@
   // ------------------------------------------------ connect
   var params = new URLSearchParams(location.search);
   var initial = (params.get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!initial) { try { var last = localStorage.getItem('zc-last-room'); if (last) $('code').value = last.toUpperCase(); } catch (e) {} }
   if (initial) $('code').value = initial.toUpperCase();
 
   function setConn(text, ok) {
@@ -18,7 +19,7 @@
   function connect(c) {
     code = c.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (code.length < 4) { $('join-msg').textContent = 'Enter the code shown on the TV'; return; }
-    try { history.replaceState(null, '', '?room=' + code); } catch (e) {}
+    try { history.replaceState(null, '', '?room=' + code); localStorage.setItem('zc-last-room', code); } catch (e) {}
     $('join').style.display = 'none';
     $('pad').classList.add('on');
     setConn('Connecting to ' + code.toUpperCase() + '…');
@@ -48,7 +49,7 @@
     retryT = setTimeout(function () { if (!conn || !conn.open) { if (peer && peer.open) open(); else if (peer) peer.reconnect(); } }, 2500);
   }
 
-  $('go').onclick = function () { connect($('code').value); goFullscreen(); };
+  $('go').onclick = function () { $('start').classList.add('off'); connect($('code').value); goFullscreen(); };
   if (initial) connect(initial);
 
   // ------------------------------------------------ TV -> phone
@@ -59,7 +60,7 @@
       $('hp').style.width = (100 * d.hp / d.mhp) + '%'; $('hpt').textContent = 'HP ' + d.hp + ' / ' + d.mhp;
       $('mp').style.width = (100 * d.mp / d.mmp) + '%'; $('mpt').textContent = 'MP ' + d.mp + ' / ' + d.mmp;
       $('potc').textContent = d.pot;
-      cd('b-sk1', d.c1, d.n1); cd('b-sk2', d.c2, d.n2);
+      cd('b-sk1', d.c1, d.n1); cd('b-sk2', d.c2, d.n2); cd('b-dash', d.cd || 0, false);
     }
   }
   function cd(id, frac, nomp) {
@@ -115,7 +116,7 @@
     var els = document.querySelectorAll('.btn');
     for (var i = 0; i < els.length; i++) els[i].classList.remove('down');
     for (var id in touchBtn) if (touchBtn[id]) { b |= +touchBtn[id].dataset.b; touchBtn[id].classList.add('down'); }
-    if ((b & ~state.b) & 15) vibrate(12);
+    if ((b & ~state.b) & 111) vibrate(12);
     state.b = b;
     send();
   }
@@ -142,7 +143,19 @@
   }
   var pad = $('pad');
   ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (n) { pad.addEventListener(n, onTouch, { passive: false }); });
-  pad.addEventListener('touchstart', goFullscreen, { once: true });
+  // the start overlay: one tap -> fullscreen + landscape lock + screen wake lock
+  var startEl = $('start');
+  var standalone = (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) || navigator.standalone;
+  var canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (!canFs && !standalone) $('ios-tip').classList.add('on');
+  function begin(e) { if (e) e.preventDefault(); e && e.stopPropagation(); startEl.classList.add('off'); goFullscreen(); }
+  startEl.addEventListener('touchend', begin, { passive: false });
+  startEl.addEventListener('click', begin);
+  startEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+  // if fullscreen was left (swipe, back gesture), the next touch goes back in
+  pad.addEventListener('touchend', function () { if (!isFullscreen() && !standalone) goFullscreen(); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 
   // mouse fallback for testing on a computer
   var mouseDown = false;
@@ -162,6 +175,7 @@
   // keep the screen on and go fullscreen landscape when possible
   function goFullscreen() {
     var de = document.documentElement;
+    if (isFullscreen()) { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); return; }
     var p = de.requestFullscreen ? de.requestFullscreen() : de.webkitRequestFullscreen ? de.webkitRequestFullscreen() : null;
     if (p && p.then) p.then(function () {
       if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});

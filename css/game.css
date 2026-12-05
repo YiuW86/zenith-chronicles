@@ -116,3 +116,17 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .cs-opt.focus { background: #f6cf62; border-color: #c88a10; box-shadow: 0 0 12px #f3c64a; }
 .cs-pair { width: 190px; text-align: center; font-size: 15px; }
 .cs-qr { width: 180px; height: 180px; }
+
+/* ---------------- Conversation box ---------------- */
+#dialog { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; display: none; }
+#dialog.on { display: block; }
+#dlg-portrait { position: absolute; left: 60px; bottom: 26px; width: 150px; height: 150px; border-radius: 50%; z-index: 2;
+  background: #3a2a18 center/cover no-repeat; border: 5px solid #c9a66b; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+#dlg-portrait.zen { background-image: url(../assets/ui/cs/zen_full.jpg); background-size: 260%; background-position: 50% 14%; }
+.dlg-box { position: absolute; left: 150px; right: 60px; bottom: 22px; height: 160px; padding: 16px 36px 16px 90px; box-sizing: border-box; }
+#dlg-name { position: absolute; left: 80px; top: -22px; background: #7a5530; color: #ffeccc; font-size: 24px; padding: 4px 24px; border-radius: 6px; }
+#dlg-text { margin: 10px 0 0; font-size: 27px; line-height: 1.35; color: #3b2612; }
+#dlg-next { position: absolute; right: 22px; bottom: 10px; font-size: 18px; color: #7a5530; animation: blink 1s infinite; }
+#dlg-choices { position: absolute; right: 30px; bottom: 14px; }
+#dlg-choices span { display: inline-block; margin-left: 14px; padding: 8px 22px; font-size: 22px; border: 3px solid #8a6236; border-radius: 10px; background: #e6cc98; }
+#dlg-choices span.sel { background: #f6cf62; border-color: #c88a10; box-shadow: 0 0 12px #f3c64a; }

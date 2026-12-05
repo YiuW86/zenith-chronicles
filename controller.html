@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#2a1a0c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zenith Pad">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/ui/icon-192.png">
 <title>Zenith Chronicles – Gamepad</title>
 <link rel="stylesheet" href="css/controller.css">
 </head>
@@ -34,7 +38,17 @@
     <div class="btn" id="b-pot" data-b="8"><span id="potc">3</span></div>
     <div class="btn" id="b-sk1" data-b="2"><i class="cd"></i></div>
     <div class="btn" id="b-sk2" data-b="4"><i class="cd"></i></div>
+    <div class="btn" id="b-jump" data-b="32"></div>
+    <div class="btn" id="b-dash" data-b="64"><i class="cd"></i></div>
     <div class="btn" id="b-atk" data-b="1"></div>
+  </div>
+  <!-- Browsers only allow fullscreen after a tap, so the pad starts with one -->
+  <div id="start">
+    <div class="start-box">
+      <b>Tap to start</b>
+      <span>The gamepad goes fullscreen and stays awake.</span>
+      <em id="ios-tip">iPhone: tap Share → “Add to Home Screen”, then open the gamepad from the home screen for true fullscreen.</em>
+    </div>
   </div>
   <div id="rotate">↻ Turn your phone sideways</div>
 </div>

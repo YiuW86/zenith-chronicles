@@ -49,6 +49,9 @@ var Sfx = {
       case 'confirm': this.tone(600, 0.08, 'square', 0.06); this.tone(900, 0.1, 'square', 0.06, 0, 0.06); break;
       case 'roar': this.noise(0.9, 250, 0.4); this.tone(80, 0.9, 'sawtooth', 0.12, 40); break;
       case 'boom': this.noise(0.5, 200, 0.5); this.tone(70, 0.5, 'sine', 0.2, 30); break;
+      case 'jump': this.tone(300, 0.15, 'square', 0.06, 700); break;
+      case 'dash': this.noise(0.18, 1800, 0.22); this.tone(500, 0.12, 'sine', 0.05, 200); break;
+      case 'talk': this.tone(660, 0.04, 'square', 0.03); break;
       case 'warn': this.tone(880, 0.08, 'square', 0.05); this.tone(880, 0.08, 'square', 0.05, 0, 0.15); break;
     }
   }
