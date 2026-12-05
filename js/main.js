@@ -20,6 +20,8 @@
   }
 
   function go(s) {
+    window.zcScreen = s;
+    document.body.classList.toggle('menu', s !== 'play');
     screen = s; Input.clear();
     if (s === 'title') show('title');
     else if (s === 'play') show(null);
@@ -104,6 +106,7 @@
   function frame(now) {
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
     Input.update(dt);
+    TouchPad.update(dt);
     switch (screen) {
       case 'title':
         if (Input.pressed('atk')) { Sfx.unlock(); Sfx.play('confirm'); startGame(); }
@@ -141,6 +144,7 @@
 
   // ---------------------------------------------------------- boot
   Input.init();
+  TouchPad.init();
   Net.start();
   Assets.loadCore().then(function () {
     go('title');

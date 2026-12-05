@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Zenith Chronicles</title>
 <link rel="stylesheet" href="css/game.css">
 </head>
@@ -25,7 +25,7 @@
       <p class="small" data-room-url></p>
       <p class="status" data-phone-status>Connecting…</p>
     </div>
-    <p class="press blink">Press ⚔ Attack (or OK on the remote) to start</p>
+    <p class="press blink" id="press-start">Press ⚔ Attack (or OK on the remote) to start</p>
   </section>
 
   <section id="loading" class="screen dark">
@@ -81,7 +81,7 @@
       <h2>The Ancient Dragon is defeated!</h2>
       <p>Peace returns to Zenithia… for now.<br>A darker power stirs in the ruined towers.</p>
       <p><i>To be continued — thanks for playing the prototype.</i></p>
-      <p class="blink">Press ⚔ to return to the title</p>
+      <p class="blink">Press ⚔ to return to Zenithia Town · Menu for the title</p>
     </div>
   </section>
 </div>
@@ -91,6 +91,7 @@
 <script src="js/net.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
+<script src="js/touch.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/game.js"></script>
 <script src="js/dialog.js"></script>

@@ -66,6 +66,12 @@ var Input = {
       for (var n in BTN) if ((ph.b | ph.latch) & BTN[n]) b[n] = true;
     }
     ph.latch = 0;
+    // on-screen touch controls (js/touch.js)
+    if (typeof TouchPad !== 'undefined' && TouchPad.on) {
+      x += TouchPad.x; y += TouchPad.y;
+      for (var tn in BTN) if ((TouchPad.b | TouchPad.latch) & BTN[tn]) b[tn] = true;
+      TouchPad.latch = 0;
+    }
     var m = Math.sqrt(x * x + y * y);
     if (m > 1) { x /= m; y /= m; }
     this.x = x; this.y = y;
@@ -84,3 +90,6 @@ var Input = {
   // consume this frame's presses (call after a screen change)
   clear: function () { this.prev = { atk: true, sk1: true, sk2: true, pot: true, menu: true, jump: true, dash: true }; this.nav = null; }
 };
+
+// Android app: the system Back button acts as the Menu button
+window.zcBack = function () { Input.taps[27] = true; };

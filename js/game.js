@@ -437,6 +437,7 @@ var G = {
     this.shake = Math.max(this.shake, knockdown ? 0.4 : 0.2);
     Sfx.play('hurt');
     Net.send({ m: 'buzz', ms: knockdown ? 120 : 50 });
+    if (typeof TouchPad !== 'undefined') TouchPad.buzz(knockdown ? 120 : 50);
     if (h.hp <= 0) { h.hp = 0; h.state = 'dead'; h.t = 0; h.anim = 0; this.overSent = false; return; }
     h.state = 'hurt'; h.t = 0; h.down = !!knockdown;
     h.kx = (h.x < fromX ? -1 : 1) * (knockdown ? 420 : 220);
@@ -881,10 +882,10 @@ var G = {
     var on = Net.isConnected();
     ctx.font = '16px Georgia, serif';
     var pt = on ? '● Phone gamepad connected' : '● No phone – press Menu for the QR code';
-    ctx.strokeText(pt, W - 30, 104); ctx.fillStyle = on ? '#7dff9a' : '#ffb36b'; ctx.fillText(pt, W - 30, 104);
+    if (!(TouchPad.on && !on)) { ctx.strokeText(pt, W - 30, 104); ctx.fillStyle = on ? '#7dff9a' : '#ffb36b'; ctx.fillText(pt, W - 30, 104); }
 
     // skills + potions (bottom right), like the phone layout
-    if (!(typeof Dialog !== 'undefined' && Dialog.active)) {   // the conversation box covers this corner
+    if (!Dialog.active && !TouchPad.on) {   // hidden under the conversation box, and when the touch buttons show the same
       this.skillIcon(ctx, Assets.images.ctl_sk1, W - 230, H - 62, h.cd1 / SKILLS.sk1.cd, h.mp < SKILLS.sk1.mp, SKILLS.sk1.mp);
       this.skillIcon(ctx, Assets.images.ctl_sk2, W - 140, H - 62, h.cd2 / SKILLS.sk2.cd, h.mp < SKILLS.sk2.mp, SKILLS.sk2.mp);
       this.skillIcon(ctx, Assets.images.ctl_pot, W - 320, H - 62, h.potCd, h.potions === 0, null);

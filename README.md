@@ -28,6 +28,23 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
 
 USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when Zen is hit and shows HP/MP, potions and skill cooldowns.
 
+## Android app (APK)
+
+**Download:** [`apk/ZenithChronicles.apk`](apk/ZenithChronicles.apk) — once GitHub Pages is on, also at
+`https://<user>.github.io/<repo>/apk/ZenithChronicles.apk`. Open it on the device and allow "install unknown apps".
+
+- **Phones / tablets:** the controls are on the screen — a floating stick on the left (it centres where your thumb
+  lands), ⚔ attack, jump, dash, the two skills and the potion on the right, ☰ menu at the top. Tap the screen to
+  start / continue. The Android Back button opens and closes the menu. The phone vibrates when Zen is hit.
+- **Android TV:** it also appears in the TV launcher; play with the remote or a gamepad, or pair a phone with the QR code.
+- The whole game is inside the APK (works offline, apart from phone pairing). It's the same game files shown in a
+  fullscreen WebView (`android/`).
+- The touch controls also appear in the browser version on any touch screen (or add `?touch=1` to the URL).
+
+Rebuild after changing the game: `tools/build_apk.sh` (uses Ubuntu's packaged Android tools, no Android Studio needed;
+the packages are listed at the top of the script). It signs with `android/zenith.keystore` — keep that file, because
+Android only installs an update over the app if it's signed with the same key.
+
 ## Character screen
 
 The Menu button pauses and opens Zen's character screen: art, name plate with level and EXP,
