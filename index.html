@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zenith Chronicles</title>
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <!-- Title + phone pairing -->
+  <section id="title" class="screen">
+    <img class="title-bg" src="assets/bg/title.jpg" alt="">
+    <img class="zen-art" src="assets/ui/zen.jpg" alt="Zen">
+    <div class="logo">
+      <h1>Zenith Chronicles</h1>
+      <p class="tag">Explore. Fight. Survive.</p>
+    </div>
+    <div class="pair parchment">
+      <h3>Use your phone as the gamepad</h3>
+      <div class="qr" data-qr></div>
+      <p class="code">Room <b data-room-code>·····</b></p>
+      <p class="small" data-room-url></p>
+      <p class="status" data-phone-status>Connecting…</p>
+    </div>
+    <p class="press blink">Press ⚔ Attack (or OK on the remote) to start</p>
+  </section>
+
+  <section id="loading" class="screen dark">
+    <div class="center"><p class="small">Loading area…</p><h2 id="loading-name">Zenith Chronicles</h2></div>
+  </section>
+
+  <!-- Pause menu (button art from the UI sheet) -->
+  <section id="pause" class="screen dim">
+    <div class="menu parchment">
+      <div id="menu-list"></div>
+      <div id="menu-panel"></div>
+      <div class="menu-pair">
+        <div class="qr small-qr" data-qr></div>
+        <p class="small">Room <b data-room-code></b></p>
+        <p class="status" data-phone-status></p>
+      </div>
+    </div>
+    <p class="hint">▲▼ choose · ⚔ select · Menu resume</p>
+  </section>
+
+  <section id="over" class="screen dim">
+    <div class="center parchment box">
+      <h2>Zen has fallen…</h2>
+      <p>Press ⚔ to try this area again<br>Menu to return to the title</p>
+    </div>
+  </section>
+
+  <section id="clear" class="screen dim">
+    <div class="center parchment box">
+      <h2 id="clear-title">Cleared!</h2>
+      <p id="clear-stats"></p>
+      <p class="blink" id="clear-next"></p>
+    </div>
+  </section>
+
+  <section id="ending" class="screen">
+    <img class="title-bg" src="assets/bg/title.jpg" alt="">
+    <div class="center parchment box">
+      <h2>The Ancient Dragon is defeated!</h2>
+      <p>Peace returns to Zenithia… for now.<br>A darker power stirs in the ruined towers.</p>
+      <p><i>To be continued — thanks for playing the prototype.</i></p>
+      <p class="blink">Press ⚔ to return to the title</p>
+    </div>
+  </section>
+</div>
+
+<script src="js/lib/peerjs.min.js"></script>
+<script src="js/lib/qrcode.js"></script>
+<script src="js/net.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

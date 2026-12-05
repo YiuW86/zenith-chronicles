@@ -1,0 +1,58 @@
+# Zenith Chronicles (TV prototype)
+
+A small action-RPG in the spirit of classic mobile action RPGs, built for a **TV browser**,
+with a **phone as the gamepad** (scan a QR code — no app needed).
+
+- `index.html` — the game. Open it on the TV (or a laptop).
+- `controller.html` — the phone gamepad. The QR code on the TV opens it with the room code filled in.
+
+## Play
+
+1. Open the game on the TV. The title screen shows a QR code and a 5-letter room code.
+2. Scan the QR code with your phone (or open `controller.html` and type the code).
+3. Hold the phone sideways: stick on the left, buttons on the right.
+4. Press ⚔ to start.
+
+| Phone | Keyboard | TV remote | Action |
+|---|---|---|---|
+| Stick | Arrows / WASD | Arrows | Move (and menu navigation) |
+| ⚔ Sword | J / Space / Enter | OK | Attack (press up to 3× for a combo), confirm |
+| ❄ Blue | K | Red | **Crescent Slash** – piercing ice wave (18 MP) |
+| 🔥 Fire | L | Green | **Flame Burst** – fire ring around Zen (35 MP) |
+| Potion | H / P | Yellow | Drink a potion (heals 45%) |
+| ☰ Menu | Esc / M | Back / Blue | Pause menu (Equipment, Skills, Stats, Items, Quests, Options) |
+
+USB/Bluetooth gamepads also work. The phone vibrates when Zen is hit and shows HP/MP, potions and skill cooldowns.
+
+## Content
+
+- **Level 1 – Whispering Ruins** (forest): slimes, poison slimes, wolves, bees, shroomlings → boss **King Slime** (hops, slams, summons slimes, bursts into slimes).
+- **Level 2 – Sky Temple**: skeletons, bone archers, ghosts, imp bats, dark slimes, stone golem → boss **Ancient Dragon** (claw, fire breath, meteor rain).
+- EXP and level-ups, crits, potion drops, combo attacks, two skills.
+
+## Built for TVs (low memory)
+
+- Fixed 1280×720 canvas scaled to the screen; no CSS filters or canvas shadows in the game loop.
+- Each level's background and monster sheets load **once when the level starts** and are released when it ends;
+  only the hero, effects and HUD art stay loaded. Backgrounds are 1280×720 JPEGs.
+- Sounds are synthesized (no audio files).
+- PeerJS and the QR generator are bundled in `js/lib/` (no CDN needed).
+
+## Put it online (GitHub Pages)
+
+1. Push this repository to GitHub.
+2. **Settings → Pages → Deploy from a branch → `main` / `(root)` → Save**.
+3. After a minute the game is at `https://<user>.github.io/<repo>/`. Open that on the TV.
+
+GitHub Pages serves over HTTPS, which the phone link needs. The phone and TV connect peer-to-peer with WebRTC;
+PeerJS's free cloud server is used only for the handshake. Best on the same Wi-Fi network.
+
+## Assets
+
+`art/` holds the original artwork sheets. `tools/build_assets.py` cuts them into the sprite atlases in
+`assets/` (background removal, frame slicing, hue-shifted slime variants):
+
+```
+pip install pillow numpy scipy
+python3 tools/build_assets.py art assets
+```

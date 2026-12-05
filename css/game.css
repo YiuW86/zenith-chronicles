@@ -1,0 +1,61 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Georgia, 'Times New Roman', serif; color: #3b2612; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 50% 50%; overflow: hidden; background: #1b120a; }
+#game { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 1280px; height: 720px; display: block; }
+
+.screen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none; }
+.screen.on { display: block; }
+.dark { background: #1b120a; color: #f3dfb5; }
+.dim { background: rgba(20, 10, 0, 0.55); }
+.center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; }
+.small { font-size: 16px; opacity: 0.8; margin: 4px 0; word-break: break-all; }
+.blink { animation: blink 1.4s infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+
+.parchment {
+  background: #f1dfb8;
+  background-image: radial-gradient(ellipse at center, #f7ead0 0%, #ecd6a7 70%, #dcc08b 100%);
+  border: 4px solid #8a6236; border-radius: 16px;
+  box-shadow: 0 0 0 3px #3d2814, 0 12px 40px rgba(0,0,0,0.6);
+}
+.box { padding: 30px 60px; min-width: 520px; font-size: 24px; }
+.box h2 { font-size: 40px; margin: 0 0 16px; color: #5a3511; }
+
+/* Title */
+.title-bg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.75); }
+.zen-art { position: absolute; left: 40px; bottom: 0; height: 620px; border-radius: 20px 20px 0 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+  box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+.logo { position: absolute; left: 600px; top: 40px; width: 640px; text-align: center; }
+.logo h1 { margin: 0; font-size: 70px; color: #ffe9b8; letter-spacing: 2px;
+  text-shadow: 0 4px 0 #6b3d12, 0 0 20px rgba(0,0,0,0.8), 3px 3px 0 #3d2208; }
+.logo .tag { margin: 4px 0 0; font-style: italic; color: #fff3d6; font-size: 24px; text-shadow: 0 2px 6px #000; }
+.pair { position: absolute; left: 740px; top: 200px; width: 360px; padding: 14px 20px; text-align: center; }
+.pair h3 { margin: 0 0 8px; font-size: 22px; color: #5a3511; }
+.qr { width: 220px; height: 220px; margin: 0 auto; background: #fff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.qr img { width: 100%; height: 100%; image-rendering: pixelated; border-radius: 8px; }
+.code { margin: 8px 0 2px; font-size: 22px; }
+.code b { letter-spacing: 4px; color: #8a2f10; }
+.status { margin: 6px 0 0; font-size: 18px; color: #9a4b12; font-weight: bold; }
+.status.ok { color: #2f7a22; }
+.press { position: absolute; left: 600px; width: 640px; bottom: 34px; text-align: center; font-size: 26px; color: #fff3d6; text-shadow: 0 2px 6px #000; margin: 0; }
+
+/* Pause menu */
+.menu { position: absolute; left: 60px; top: 50px; width: 1160px; height: 580px; display: flex; padding: 24px; box-sizing: border-box; }
+#menu-list { width: 400px; margin-right: 26px; }
+#menu-list img { display: block; margin-bottom: 8px; }
+#menu-list img { width: 360px; height: 78px; transition: transform 0.12s; }
+#menu-list img.sel { width: 400px; transform: translateX(-10px); }
+#menu-panel { flex: 1; font-size: 22px; padding: 4px 10px; }
+#menu-panel h2 { margin: 0 0 14px; padding: 6px 18px; display: inline-block; background: #7a5530; color: #ffeccc; border-radius: 6px; font-size: 26px; }
+#menu-panel .row { display: flex; justify-content: space-between; padding: 7px 4px; border-bottom: 1px dashed #b08a55; }
+#menu-panel .cols { display: flex; } #menu-panel .cols > div + div { margin-left: 30px; } #menu-panel .cols > div { flex: 1; }
+#menu-panel .xp { margin-top: 18px; height: 14px; background: #5a3a1a; border-radius: 7px; overflow: hidden; }
+#menu-panel .xp i { display: block; height: 100%; background: #f2b63a; }
+#menu-panel .flavor { font-style: italic; opacity: 0.8; }
+#menu-panel .skill img { margin-right: 16px; } #menu-panel .skill { display: flex; align-items: center; margin: 12px 0; }
+#menu-panel .skill img { width: 80px; height: 80px; border-radius: 50%; border: 3px solid #8a6236; }
+#menu-panel .opt { padding: 12px 18px; margin: 8px 0; border: 3px solid #8a6236; border-radius: 10px; background: #e6cc98; }
+#menu-panel .opt.sel { background: #f6cf62; border-color: #c88a10; box-shadow: 0 0 12px #f3c64a; }
+.menu-pair { width: 170px; text-align: center; font-size: 15px; }
+.small-qr { width: 160px; height: 160px; }
+.hint { position: absolute; bottom: 14px; width: 100%; text-align: center; color: #ffe9b8; font-size: 20px; margin: 0; text-shadow: 0 2px 4px #000; }

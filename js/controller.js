@@ -1,0 +1,174 @@
+// Phone gamepad: connects to the TV's room over WebRTC (PeerJS) and streams the stick + buttons.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var peer = null, conn = null, code = null, retryT = null;
+  var state = { x: 0, y: 0, b: 0 };
+  var lastSent = '';
+
+  // ------------------------------------------------ connect
+  var params = new URLSearchParams(location.search);
+  var initial = (params.get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (initial) $('code').value = initial.toUpperCase();
+
+  function setConn(text, ok) {
+    $('conn').textContent = text; $('conn').className = ok ? 'ok' : '';
+    $('join-msg').textContent = ok ? '' : text;
+  }
+
+  function connect(c) {
+    code = c.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (code.length < 4) { $('join-msg').textContent = 'Enter the code shown on the TV'; return; }
+    try { history.replaceState(null, '', '?room=' + code); } catch (e) {}
+    $('join').style.display = 'none';
+    $('pad').classList.add('on');
+    setConn('Connecting to ' + code.toUpperCase() + '…');
+    if (!peer || peer.destroyed) {
+      peer = new Peer({ debug: 1 });
+      peer.on('open', open);
+      peer.on('disconnected', function () { setTimeout(function () { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000); });
+      peer.on('error', function (err) {
+        if (err.type === 'peer-unavailable') setConn('No game with code ' + code.toUpperCase() + ' – is the TV on the title screen?');
+        else setConn('Connection problem – retrying…');
+        retry();
+      });
+    } else if (peer.open) open();
+  }
+
+  function open() {
+    if (conn) { try { conn.close(); } catch (e) {} }
+    conn = peer.connect('zc-' + code, { reliable: false, serialization: 'json' });
+    conn.on('open', function () { setConn('Connected', true); vibrate(40); send(true); });
+    conn.on('data', onData);
+    conn.on('close', function () { setConn('Disconnected – reconnecting…'); retry(); });
+    conn.on('error', function () { retry(); });
+  }
+
+  function retry() {
+    clearTimeout(retryT);
+    retryT = setTimeout(function () { if (!conn || !conn.open) { if (peer && peer.open) open(); else if (peer) peer.reconnect(); } }, 2500);
+  }
+
+  $('go').onclick = function () { connect($('code').value); goFullscreen(); };
+  if (initial) connect(initial);
+
+  // ------------------------------------------------ TV -> phone
+  function onData(d) {
+    if (!d) return;
+    if (d.m === 'buzz') vibrate(d.ms || 40);
+    if (d.m === 'hud' && d.hp !== undefined) {
+      $('hp').style.width = (100 * d.hp / d.mhp) + '%'; $('hpt').textContent = 'HP ' + d.hp + ' / ' + d.mhp;
+      $('mp').style.width = (100 * d.mp / d.mmp) + '%'; $('mpt').textContent = 'MP ' + d.mp + ' / ' + d.mmp;
+      $('potc').textContent = d.pot;
+      cd('b-sk1', d.c1, d.n1); cd('b-sk2', d.c2, d.n2);
+    }
+  }
+  function cd(id, frac, nomp) {
+    var el = $(id), c = el.querySelector('.cd');
+    el.classList.toggle('nomp', !!nomp);
+    if (frac > 0) {
+      c.style.display = 'block';
+      var deg = Math.round(frac * 360);
+      c.style.background = 'conic-gradient(rgba(0,0,0,0.65) ' + deg + 'deg, transparent ' + deg + 'deg)';
+    } else c.style.display = 'none';
+  }
+  function vibrate(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
+
+  // ------------------------------------------------ phone -> TV
+  function send(force) {
+    if (!conn || !conn.open) return;
+    var msg = { m: 's', x: +state.x.toFixed(2), y: +state.y.toFixed(2), b: state.b };
+    var key = msg.x + ',' + msg.y + ',' + msg.b;
+    if (!force && key === lastSent) return;
+    lastSent = key;
+    try { conn.send(msg); } catch (e) {}
+  }
+  // Steady 30 Hz stream (the channel is unreliable, so state is resent rather than events)
+  setInterval(function () { lastSent = ''; send(true); }, 33);
+
+  // ------------------------------------------------ touch handling
+  var stick = $('stick'), knob = $('knob');
+  var stickId = null;
+  var touchBtn = {};       // touch id -> button bit
+  var menuDown = false;
+
+  function stickCenter() { var r = stick.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; }
+
+  function moveStick(t) {
+    var c = stickCenter();
+    var dx = t.clientX - c.x, dy = t.clientY - c.y;
+    var max = c.r * 0.75, d = Math.sqrt(dx * dx + dy * dy);
+    if (d > max) { dx *= max / d; dy *= max / d; }
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    var nx = dx / max, ny = dy / max;
+    if (Math.sqrt(nx * nx + ny * ny) < 0.18) { nx = 0; ny = 0; }
+    state.x = nx; state.y = ny;
+  }
+  function releaseStick() { stickId = null; state.x = state.y = 0; knob.style.transform = ''; }
+
+  function btnAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    while (el && el !== document.body) { if (el.dataset && el.dataset.b) return el; el = el.parentNode; }
+    return null;
+  }
+  function refreshButtons() {
+    var b = menuDown ? 16 : 0;
+    var els = document.querySelectorAll('.btn');
+    for (var i = 0; i < els.length; i++) els[i].classList.remove('down');
+    for (var id in touchBtn) if (touchBtn[id]) { b |= +touchBtn[id].dataset.b; touchBtn[id].classList.add('down'); }
+    if ((b & ~state.b) & 15) vibrate(12);
+    state.b = b;
+    send();
+  }
+
+  function onTouch(e) {
+    e.preventDefault();
+    var w = window.innerWidth;
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var t = e.changedTouches[i];
+      if (e.type === 'touchstart') {
+        if (t.target.id === 'menu') { menuDown = true; continue; }
+        if (t.clientX < w * 0.45 && stickId === null) { stickId = t.identifier; moveStick(t); }
+        else touchBtn[t.identifier] = btnAt(t.clientX, t.clientY);
+      } else if (e.type === 'touchmove') {
+        if (t.identifier === stickId) moveStick(t);
+        else if (t.identifier in touchBtn) touchBtn[t.identifier] = btnAt(t.clientX, t.clientY); // slide between buttons
+      } else { // end / cancel
+        if (t.identifier === stickId) releaseStick();
+        if (t.target.id === 'menu') menuDown = false;
+        delete touchBtn[t.identifier];
+      }
+    }
+    refreshButtons(); send();
+  }
+  var pad = $('pad');
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (n) { pad.addEventListener(n, onTouch, { passive: false }); });
+  pad.addEventListener('touchstart', goFullscreen, { once: true });
+
+  // mouse fallback for testing on a computer
+  var mouseDown = false;
+  pad.addEventListener('mousedown', function (e) {
+    mouseDown = true;
+    if (e.target.id === 'menu') { menuDown = true; refreshButtons(); return; }
+    if (e.clientX < window.innerWidth * 0.45) { stickId = 'm'; moveStick(e); send(); }
+    else { touchBtn.m = btnAt(e.clientX, e.clientY); refreshButtons(); }
+  });
+  window.addEventListener('mousemove', function (e) { if (mouseDown && stickId === 'm') { moveStick(e); send(); } });
+  window.addEventListener('mouseup', function () {
+    mouseDown = false; menuDown = false;
+    if (stickId === 'm') releaseStick();
+    delete touchBtn.m; refreshButtons();
+  });
+
+  // keep the screen on and go fullscreen landscape when possible
+  function goFullscreen() {
+    var de = document.documentElement;
+    var p = de.requestFullscreen ? de.requestFullscreen() : de.webkitRequestFullscreen ? de.webkitRequestFullscreen() : null;
+    if (p && p.then) p.then(function () {
+      if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});
+    }).catch(function () {});
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
+  });
+})();
