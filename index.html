@@ -32,18 +32,21 @@
     <div class="center"><p class="small">Loading area…</p><h2 id="loading-name">Zenith Chronicles</h2></div>
   </section>
 
-  <!-- Pause menu (button art from the UI sheet) -->
-  <section id="pause" class="screen dim">
-    <div class="menu parchment">
-      <div id="menu-list"></div>
-      <div id="menu-panel"></div>
-      <div class="menu-pair">
-        <div class="qr small-qr" data-qr></div>
-        <p class="small">Room <b data-room-code></b></p>
-        <p class="status" data-phone-status></p>
+  <!-- Pause menu = character screen (js/charscreen.js) -->
+  <section id="pause" class="screen cs parchment-bg">
+    <img class="cs-compass" src="assets/ui/cs/compass.png" alt="">
+    <div id="cs-tabs"></div>
+    <div class="cs-hero">
+      <img class="cs-art" src="assets/ui/cs/zen_full.jpg" alt="Zen">
+      <div class="cs-plate">
+        <div class="cs-name">Zen</div>
+        <div class="cs-lvband"><span id="cs-lv">Lv. 1</span></div>
+        <div class="cs-exp"><span>EXP</span><i><b id="cs-expbar"></b></i><em id="cs-expnum">0 / 60</em></div>
       </div>
     </div>
-    <p class="hint">▲▼ choose · ⚔ select · Menu resume</p>
+    <div id="cs-right"></div>
+    <img class="cs-close" src="assets/ui/cs/close.png" alt="Close">
+    <p class="cs-hint" id="cs-hint"></p>
   </section>
 
   <section id="over" class="screen dim">
@@ -79,6 +82,7 @@
 <script src="js/input.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/game.js"></script>
+<script src="js/charscreen.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

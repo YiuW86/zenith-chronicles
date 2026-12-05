@@ -20,9 +20,20 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
 | ❄ Blue | K | Red | **Crescent Slash** – piercing ice wave (18 MP) |
 | 🔥 Fire | L | Green | **Flame Burst** – fire ring around Zen (35 MP) |
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
-| ☰ Menu | Esc / M | Back / Blue | Pause menu (Equipment, Skills, Stats, Items, Quests, Options) |
+| ☰ Menu | Esc / M | Back / Blue | Character screen (pause) |
 
 USB/Bluetooth gamepads also work. The phone vibrates when Zen is hit and shows HP/MP, potions and skill cooldowns.
+
+## Character screen
+
+The Menu button pauses and opens Zen's character screen: art, name plate with level and EXP,
+stats, the six equipment slots and the skills row, with tabs for Equipment, Skills, Stats, Items, Quests and Options
+(sound, return to title, and the phone QR code). ▲▼ picks a tab, ▶ or ⚔ browses it, Menu goes back.
+
+All stats do something: SPD sets move speed, ACC is the chance a sword swing lands, EVA the chance to dodge,
+fire RES reduces dragon fire damage. Equipment bonuses are included in the stats. Crescent Slash and Flame Burst
+level up every 3 hero levels. Frost Vortex, Rising Valor and Shadow Pact are shown with the mock-up's art but are
+not playable yet.
 
 ## Content
 

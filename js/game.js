@@ -50,10 +50,29 @@ var MOBS = {
   dragon:   { name: 'Ancient Dragon', sheet: 'dragon', dragon: true, face: 1, hp: 4200, atk: 70, def: 18, spd: 85, exp: 800, scale: 2.5, r: 165, ai: 'dragon', boss: true }
 };
 
+// Equipment shown on the character screen. Bonuses are already part of Zen's stats.
+var EQUIP = [
+  { name: 'Knight\'s Blade',   icon: 'eq0', bonus: { atk: 12, crit: 0.05 }, desc: 'A blade passed down through generations.' },
+  { name: 'Steel Helm',       icon: 'eq1', bonus: { def: 4, maxhp: 30 },   desc: 'Dented, but it has never failed.' },
+  { name: 'Crimson Scarf',    icon: 'eq2', bonus: { eva: 0.05, resfire: 0.05 }, desc: 'Woven with ember thread. It flutters even without wind.' },
+  { name: 'Knight Cuirass',   icon: 'eq3', bonus: { def: 6, maxhp: 50 },   desc: 'Light plate worn by the old order of knights.' },
+  { name: 'Iron Gauntlets',   icon: 'eq4', bonus: { atk: 4, acc: 0.03 },   desc: 'A steady grip for a steady blade.' },
+  { name: 'Swift Greaves',    icon: 'eq5', bonus: { spd: 10, eva: 0.02 },  desc: 'Boots that seem to know the way.' }
+];
+var STAT_KEYS = ['lvl', 'exp', 'next', 'maxhp', 'maxmp', 'atk', 'def', 'spd', 'crit', 'acc', 'eva', 'resfire', 'resice', 'potions'];
+
 var SKILLS = {
   sk1: { name: 'Crescent Slash', mp: 18, cd: 1.0, mult: 1.7, desc: 'A frozen crescent wave that pierces every foe in a line.' },
   sk2: { name: 'Flame Burst',    mp: 35, cd: 4.0, mult: 2.4, desc: 'A ring of fire bursts out around Zen, knocking foes back.' }
 };
+// Skills on the character screen. The last three use the mock-up's art and are not playable yet.
+var SKILL_LIST = [
+  { key: 'sk1', icon: 'assets/ui/cs/sk0.png' },
+  { key: 'sk2', icon: 'assets/ui/ctl_sk2.png' },
+  { name: 'Frost Vortex', icon: 'assets/ui/cs/sk1.png', locked: true, desc: 'A whirling storm of ice that drags foes into its centre.' },
+  { name: 'Rising Valor', icon: 'assets/ui/cs/sk2.png', locked: true, desc: 'A battle cry that raises ATK for a short time.' },
+  { name: 'Shadow Pact',  icon: 'assets/ui/cs/sk3.png', locked: true, desc: 'Borrow power from the shadows… at a price.' }
+];
 
 // ---------------------------------------------------------------- helpers
 function rand(a, b) { return a + Math.random() * (b - a); }
@@ -83,12 +102,18 @@ var G = {
   },
 
   newHero: function () {
-    return {
+    var h = {
       lvl: 1, exp: 0, next: 60,
-      maxhp: 320, hp: 320, maxmp: 120, mp: 120, atk: 34, def: 8, crit: 0.1,
+      maxhp: 240, maxmp: 120, atk: 18, def: 2, spd: 100, crit: 0.05, acc: 0.92, eva: 0.05, resfire: 0.05, resice: 0.10,
       potions: 3, cd1: 0, cd2: 0, potCd: 0
     };
+    EQUIP.forEach(function (it) { for (var k in it.bonus) h[k] += it.bonus[k]; });
+    h.hp = h.maxhp; h.mp = h.maxmp;
+    return h;
   },
+  // active skills grow with Zen: level 1, then +1 every 3 hero levels (+12% damage each)
+  skillLevel: function () { return 1 + Math.floor((this.hero.lvl - 1) / 3); },
+  skillMult: function (key) { return SKILLS[key].mult * (1 + 0.12 * (this.skillLevel() - 1)); },
 
   startLevel: function (i, heroStats) {
     this.levelIndex = i;
@@ -174,7 +199,7 @@ var G = {
     if (free) {
       var mx = Input.x, my = Input.y, m = Math.sqrt(mx * mx + my * my);
       if (m > 0.15) {
-        var sp = 270 * this.depthScale(h.y);
+        var sp = 270 * (h.spd / 110) * this.depthScale(h.y);
         h.x += mx * sp * dt; h.y += my * sp * 0.65 * dt;
         if (Math.abs(mx) > 0.1) h.face = mx > 0 ? 1 : -1;
         if (h.state !== 'walk') { h.state = 'walk'; h.anim = 0; }
@@ -205,7 +230,7 @@ var G = {
       if (!h.hitDone && h.t > 0.12) {
         h.hitDone = true;
         this.shots.push({ kind: 'crescent', x: h.x + h.face * 60, y: h.y, vx: h.face * 950, life: 0.8, team: 'hero',
-          dmg: SKILLS.sk1.mult, hit: [], scale: 0.9 });
+          dmg: this.skillMult('sk1'), hit: [], scale: 0.9 });
         Sfx.play('slash');
       }
       if (h.t > 0.35) { h.state = 'idle'; h.anim = 0; }
@@ -265,7 +290,7 @@ var G = {
     for (var j = 0; j < this.enemies.length; j++) {
       var e = this.enemies[j]; if (e.state === 'dead' || e.state === 'enter') continue;
       var dx = e.x - h.x, dy = (e.y - h.y) * 2;
-      if (Math.sqrt(dx * dx + dy * dy) < R + e.d.r) this.damageEnemy(e, SKILLS.sk2.mult, dx >= 0 ? 1 : -1, 380);
+      if (Math.sqrt(dx * dx + dy * dy) < R + e.d.r) this.damageEnemy(e, this.skillMult('sk2'), dx >= 0 ? 1 : -1, 380, true);
     }
   },
 
@@ -276,14 +301,18 @@ var G = {
       var e = this.enemies[i]; if (e.state === 'dead' || e.state === 'enter') continue;
       var dx = (e.x - h.x) * h.face, dy = Math.abs(e.y - h.y);
       if (dx > -30 && dx < range + e.d.r && dy < depth + e.d.r * 0.35) {
-        this.damageEnemy(e, mult, h.face, knock); any = true;
+        this.damageEnemy(e, mult, h.face, knock, false); any = true;
       }
     }
     if (any) this.hitStop = 0.05;
   },
 
-  damageEnemy: function (e, mult, dir, knock) {
+  damageEnemy: function (e, mult, dir, knock, sure) {
     var h = this.hero;
+    if (!sure && Math.random() > h.acc) {   // ACC: plain sword swings can miss
+      this.text(e.x, e.y - this.enemyHeight(e) - 10, 'MISS', '#d8d8d8', 22);
+      return;
+    }
     var crit = Math.random() < h.crit;
     var dmg = Math.max(1, Math.round(h.atk * mult * rand(0.9, 1.1) * (crit ? 1.8 : 1) - e.d.def * 0.5));
     e.hp -= dmg; e.flash = 0.15;
@@ -329,6 +358,7 @@ var G = {
       h.next = Math.round(60 * Math.pow(h.lvl, 1.55));
       h.maxhp += 55; h.maxmp += 14; h.atk += 7; h.def += 3;
       h.crit = Math.min(0.3, h.crit + 0.01);
+      h.spd += 2; h.acc = Math.min(0.99, h.acc + 0.005); h.eva = Math.min(0.25, h.eva + 0.005);
       h.hp = h.maxhp; h.mp = h.maxmp;
       this.text(h.x, h.y - 180, 'LEVEL UP!  Lv ' + h.lvl, '#ffd23c', 36, 1.6);
       this.addFx('spikes', h.x, h.y, 1.0, 0.6);
@@ -336,9 +366,16 @@ var G = {
     }
   },
 
-  hurtHero: function (raw, fromX, knockdown) {
+  hurtHero: function (raw, fromX, knockdown, element) {
     var h = this.hero;
     if (h.inv > 0 || h.state === 'dead') return;
+    if (Math.random() < h.eva) {            // EVA: dodge
+      h.inv = 0.35;
+      this.text(h.x, h.y - 130, 'Dodge!', '#bfe9ff', 24);
+      return;
+    }
+    if (element === 'fire') raw *= 1 - h.resfire;
+    if (element === 'ice') raw *= 1 - h.resice;
     var dmg = Math.max(1, Math.round(raw * rand(0.9, 1.1) - h.def * 0.6));
     h.hp -= dmg; h.inv = knockdown ? 1.3 : 0.8;
     this.text(h.x, h.y - 130, '-' + dmg, '#ff5a5a', 30);
@@ -481,7 +518,7 @@ var G = {
           if (e.tick <= 0) {
             e.tick = 0.22;
             var fx = (h.x - e.x) * e.face;
-            if (fx > 80 && fx < 680 && Math.abs(h.y - e.y) < 70) this.hurtHero(d.atk * 0.6, e.x, false);
+            if (fx > 80 && fx < 680 && Math.abs(h.y - e.y) < 70) this.hurtHero(d.atk * 0.6, e.x, false, 'fire');
           }
           if (!e.fireSnd) { e.fireSnd = true; Sfx.play('fire'); }
         }
@@ -522,7 +559,7 @@ var G = {
           var e = this.enemies[j];
           if (e.state === 'dead' || e.state === 'enter' || s.hit.indexOf(e) >= 0) continue;
           if (Math.abs(e.x - s.x) < 50 + e.d.r * 0.6 && Math.abs(e.y - s.y) < 50 + e.d.r * 0.3) {
-            s.hit.push(e); this.damageEnemy(e, s.dmg, s.vx > 0 ? 1 : -1, 200);
+            s.hit.push(e); this.damageEnemy(e, s.dmg, s.vx > 0 ? 1 : -1, 200, true);
           }
         }
       } else if (Math.abs(h.x - s.x) < 30 && Math.abs(h.y - s.y) < 35) {
