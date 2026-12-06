@@ -28,6 +28,28 @@
     <p class="press blink" id="press-start">Press ⚔ Attack (or OK on the remote) to start</p>
   </section>
 
+  <!-- Hero select: each player picks Zen or Lyra (the same hero twice is fine) -->
+  <section id="select" class="screen">
+    <img class="title-bg" src="assets/bg/title.jpg" alt="">
+    <h2 class="sel-title">Choose your hero</h2>
+    <div class="sel-cards">
+      <div class="sel-card" id="sel-zen">
+        <img src="assets/ui/zen.jpg" alt="Zen">
+        <div class="tags"></div>
+        <h3>Zen <small>Knight</small></h3>
+        <p>Sword knight. Three-hit combos up close, an ice wave and a ring of fire.</p>
+      </div>
+      <div class="sel-card" id="sel-lyra">
+        <img src="assets/ui/lyra.jpg" alt="Lyra">
+        <div class="tags"></div>
+        <h3>Lyra <small>Arcanist</small></h3>
+        <p>Battle mage. Magic bolts from range, a vortex that pulls foes in and a crystal storm.</p>
+      </div>
+    </div>
+    <p class="sel-help">◀ ▶ choose · ⚔ ready · Menu back</p>
+    <p class="sel-p2" id="sel-p2"></p>
+  </section>
+
   <section id="loading" class="screen dark">
     <div class="center"><p class="small">Loading area…</p><h2 id="loading-name">Zenith Chronicles</h2></div>
   </section>
@@ -78,8 +100,8 @@
   <section id="ending" class="screen">
     <img class="title-bg" src="assets/bg/title.jpg" alt="">
     <div class="center parchment box">
-      <h2>The Ancient Dragon is defeated!</h2>
-      <p>Peace returns to Zenithia… for now.<br>A darker power stirs in the ruined towers.</p>
+      <h2>The Dragon and the Colossus have fallen!</h2>
+      <p>Fire and frost are quiet, and peace returns to Zenithia… for now.<br>A darker power stirs in the ruined towers.</p>
       <p><i>To be continued — thanks for playing the prototype.</i></p>
       <p class="blink">Press ⚔ to return to Zenithia Town · Menu for the title</p>
     </div>

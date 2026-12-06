@@ -37,11 +37,18 @@
 
   function open() {
     if (conn) { try { conn.close(); } catch (e) {} }
-    conn = peer.connect('zc-' + code, { reliable: false, serialization: 'json' });
+    conn = peer.connect('zc-' + code, { reliable: false, serialization: 'json', metadata: { pid: phoneId() } });
     conn.on('open', function () { setConn('Connected', true); vibrate(40); send(true); });
     conn.on('data', onData);
     conn.on('close', function () { setConn('Disconnected – reconnecting…'); retry(); });
     conn.on('error', function () { retry(); });
+  }
+
+  // a stable id for this phone, so after a reconnect the TV gives it the same player slot
+  function phoneId() {
+    var id = null;
+    try { id = localStorage.getItem('zc-pid'); if (!id) { id = Math.random().toString(36).slice(2, 10); localStorage.setItem('zc-pid', id); } } catch (e) {}
+    return id || 'p' + Math.random().toString(36).slice(2, 8);
   }
 
   function retry() {
@@ -56,11 +63,15 @@
   function onData(d) {
     if (!d) return;
     if (d.m === 'buzz') vibrate(d.ms || 40);
+    if (d.m === 'full') setConn('This game already has two players.');
+    if (d.m === 'welcome' && d.p) showPlayer(d.p);
+    if (d.m === 'hud' && d.p) showPlayer(d.p);
+    if (d.m === 'hud' && d.cls) showHero(d.cls);
     if (d.m === 'hud' && d.hp !== undefined) {
       $('hp').style.width = (100 * d.hp / d.mhp) + '%'; $('hpt').textContent = 'HP ' + d.hp + ' / ' + d.mhp;
       $('mp').style.width = (100 * d.mp / d.mmp) + '%'; $('mpt').textContent = 'MP ' + d.mp + ' / ' + d.mmp;
       $('potc').textContent = d.pot;
-      cd('b-sk1', d.c1, d.n1); cd('b-sk2', d.c2, d.n2); cd('b-dash', d.cd || 0, false);
+      cd('b-sk1', d.c1, d.n1); cd('b-sk2', d.c2, d.n2);
     }
   }
   function cd(id, frac, nomp) {
@@ -72,6 +83,25 @@
       c.style.background = 'conic-gradient(rgba(0,0,0,0.65) ' + deg + 'deg, transparent ' + deg + 'deg)';
     } else c.style.display = 'none';
   }
+  function showPlayer(p) { var el = $('player'); el.textContent = 'P' + p; el.className = p === 2 ? 'p2' : ''; el.style.display = 'inline-block'; }
+  // hero buttons: the chosen hero is highlighted, and the skill buttons show that hero's skills
+  var curHero = null;
+  var ICONS = { zen: ['assets/ui/ctl_sk1.png', 'assets/ui/ctl_sk2.png'], lyra: ['assets/ui/cs/lsk0.png', 'assets/ui/cs/lsk1.png'] };
+  function showHero(c) {
+    if (c === curHero || !ICONS[c]) return;
+    curHero = c;
+    var bs = document.querySelectorAll('#heroes .hero');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-c') === c);
+    $('b-sk1').style.backgroundImage = 'url(' + ICONS[c][0] + ')';
+    $('b-sk2').style.backgroundImage = 'url(' + ICONS[c][1] + ')';
+  }
+  function pickHero(c) { if (conn && conn.open) try { conn.send({ m: 'pick', c: c }); } catch (e) {} showHero(c); vibrate(15); }
+  var hb = document.querySelectorAll('#heroes .hero');
+  for (var hi = 0; hi < hb.length; hi++) (function (b) {
+    b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); pickHero(b.getAttribute('data-c')); }, { passive: false });
+    b.addEventListener('click', function () { pickHero(b.getAttribute('data-c')); });
+  })(hb[hi]);
+
   function vibrate(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
 
   // ------------------------------------------------ phone -> TV

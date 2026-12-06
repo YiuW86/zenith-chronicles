@@ -50,3 +50,11 @@ button.small { font-size: 16px; padding: 6px 16px; }
 .start-box span { display: block; font-size: 16px; }
 #ios-tip { display: none; margin-top: 12px; font-size: 14px; color: #ffcf8a; }
 #ios-tip.on { display: block; }
+
+#player { font: bold 15px Georgia, serif; color: #2a1a0c; background: #f3c55c; border-radius: 10px; padding: 3px 10px; margin-right: 10px; display: none; }
+#player.p2 { background: #78c8ff; }
+#heroes { margin-right: 12px; white-space: nowrap; }
+#heroes .hero { font: bold 14px Georgia, serif; color: #f6e6c4; background: #3b2410; border: 2px solid #8a6236; border-radius: 22px;
+  padding: 2px 12px 2px 2px; margin-left: 6px; vertical-align: middle; }
+#heroes .hero img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: 50% 10%; vertical-align: middle; margin-right: 6px; }
+#heroes .hero.on { background: #f3c55c; color: #4a2a08; border-color: #fff3d6; }

@@ -13,14 +13,26 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
 3. Hold the phone sideways and tap **Tap to start**: the gamepad goes fullscreen, locks to landscape and keeps the screen awake.
    On iPhone (no fullscreen for web pages) use **Share → Add to Home Screen** and open the pad from the home screen;
    on Android "Add to Home screen"/"Install app" works too. The pad remembers the last room code.
-4. Press ⚔ to start. Zen begins in **Zenithia Town**.
+4. Press ⚔ to start, then **choose your hero**: Zen or Lyra. The adventure begins in **Zenithia Town**.
+
+### Two players
+
+Two phones can join the same room: the first phone is player 1, the second is player 2 (on the phone or tablet
+app, the person holding it is player 1 and a phone that scans the QR code is player 2). Each player chooses
+**Zen or Lyra** — both may pick the same hero. Player 2 can also join (or leave) at any time during the game.
+
+- Choose on the hero-select screen (◀▶, ⚔ ready), or anytime with the **Zen / Lyra buttons at the top of the phone pad**,
+  or in the menu under Options → "Play as …". Switching keeps the player's level and EXP.
+- Both players get the EXP of every kill. A fallen player gets back up after 8 seconds while the other is still
+  standing; the game is over only when both are down. Monsters are tougher with two players.
+- Each player's Menu button opens their own character screen.
 
 | Phone | Keyboard | TV remote | Action |
 |---|---|---|---|
 | Stick | Arrows / WASD | Arrows | Move (and menu navigation) |
 | ⚔ Sword | J / Enter | OK | Attack (press up to 3× for a combo), talk, confirm |
 | Jump | Space / 1 | Ch+ | Jump – ground attacks, bites and breath pass under Zen |
-| Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, Zen can't be hit while dashing (short cooldown) |
+| Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, the hero can't be hit while dashing (no cooldown) |
 | ❄ Blue | K | Red | **Crescent Slash** – piercing ice wave (18 MP) |
 | 🔥 Fire | L | Green | **Flame Burst** – fire ring around Zen (35 MP) |
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
@@ -56,6 +68,12 @@ fire RES reduces dragon fire damage. Equipment bonuses are included in the stats
 level up every 3 hero levels. Frost Vortex, Rising Valor and Shadow Pact are shown with the mock-up's art but are
 not playable yet.
 
+## Heroes
+
+- **Zen** (Knight): sword combos up close; **Crescent Slash** (piercing ice wave) and **Flame Burst** (ring of fire).
+- **Lyra** (Arcanist): ⚔ fires magic bolts, the third in a row is a wide piercing arc; **Arcane Vortex** (pulls foes
+  together and grinds them down) and **Crystal Storm** (crystals erupt all around her). Less HP, more MP.
+
 ## Content
 
 - **Zenithia Town** (hub): talk to Pip, the hooded traveller, Healer Mira (heals you and refills potions) and the
@@ -64,6 +82,9 @@ not playable yet.
   In a level, Options → "Retreat to town" leaves early. The town is built from `art/town.png` by `tools/build_town.py`.
   Meteors and flying enemies can still hit a jumping Zen – dash out of the way instead.
 - **Level 1 – Whispering Ruins** (forest): slimes, poison slimes, wolves, bees, shroomlings → boss **King Slime** (hops, slams, summons slimes, bursts into slimes).
+- **Level 3 – Frostfall Peaks** (snow, opens after the Sky Temple — the castle gate offers both roads): Gale Spirits
+  (tornadoes that shoot gusts — jump them), Frost Golems → boss **Frost Colossus** (heavy punch, ice spikes that erupt
+  under the heroes when the ground glows blue — jump!, ice-shard volleys, calls Gale Spirits).
 - **Level 2 – Sky Temple**: skeletons, bone archers, ghosts, imp bats, dark slimes, stone golem → boss **Ancient Dragon** (claw, fire breath, meteor rain).
 - EXP and level-ups, crits, potion drops, combo attacks, two skills.
 
@@ -94,4 +115,5 @@ pip install pillow numpy scipy
 python3 tools/build_assets.py art assets
 pip install opencv-python-headless
 python3 tools/build_town.py art assets
+python3 tools/build_lyra_frost.py art assets     # Lyra, her character screen, Frostfall and its monsters
 ```

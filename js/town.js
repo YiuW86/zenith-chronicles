@@ -83,7 +83,7 @@ var Town = {
   },
 
   tryTalk: function () {
-    var n = this.near; if (!n) return false;
+    var n = this.closest(); if (!n) return false;      // G.hero is the hero who pressed ⚔
     var h = G.hero;
     if (n.x !== undefined && n.portrait) h.face = n.x > h.x ? 1 : -1;
     Dialog.open(this.script(n.id));
@@ -98,53 +98,57 @@ var Town = {
     var hood = { name: P.met.hood ? 'Hooded Stranger' : '???', portrait: 'assets/ui/npc_hood.png' };
     var mira = { name: 'Healer Mira', portrait: 'assets/ui/npc_mira.png' };
     var bram = { name: 'Guard Bram', portrait: 'assets/ui/npc_bram.png' };
-    var zen = { name: 'Zen', portrait: 'zen' };
+    var me = G.hero, N = CLASSES[me.cls].name, zen = { name: N, portrait: me.cls }, ly = me.cls === 'lyra';
     var say = function (who, text, extra) { var o = { name: who.name, portrait: who.portrait, text: text }; for (var k in extra) o[k] = extra[k]; return o; };
 
     if (id === 'pip') {
-      if (P.temple) return [say(pip, 'Everyone\'s talking about the dragon! You\'re a real legend now, Zen!'), say(zen, 'Just doing my job, Pip.')];
+      if (P.temple) return [say(pip, 'Everyone\'s talking about the dragon! You\'re a real legend now, ' + N + '!'), say(zen, 'Just doing my job, Pip.')];
       if (P.ruins) return [say(pip, 'You beat the King Slime?! Was it really as big as a house?'), say(zen, 'Bigger.'),
-        say(pip, 'Whoa… I\'m going to be a knight just like you one day!')];
-      return [say(pip, 'Zen! Zen! Slimes crawled out of the Whispering Ruins again!'),
+        say(pip, ly ? 'Whoa… can you teach me magic one day?' : 'Whoa… I\'m going to be a knight just like you one day!')];
+      return [say(pip, '' + N + '! ' + N + '! Slimes crawled out of the Whispering Ruins again!'),
         say(pip, 'Mom says their king is as big as a house. Is that true?'),
         say(zen, 'Only one way to find out.'),
         say(pip, 'The ruins are across the bridge to the south. Be careful!')];
     }
     if (id === 'hood') {
-      if (P.temple) return [say(hood, 'The dragon has fallen… yet the towers of the Dark Sorcerer still stand.'),
-        say(zen, 'Who are you, really?'), say(hood, 'Someone who has waited a long time for a hero. We will meet again, Zen.')];
+      if (P.peaks) return [say(hood, 'The Colossus is ice and dust. The way to the Sorcerer\'s towers is open.'), say(hood, 'Rest now. That is a tale for another day.')];
+      if (P.temple) return [say(hood, 'The dragon has fallen… yet the cold on the peaks is no natural winter.'),
+        say(hood, 'A Frost Colossus wakes at Frostfall. When the ground glows blue, jump: the ice comes from below.'),
+        say(zen, 'Who are you, really?'), say(hood, 'Someone who has waited a long time for a hero. We will meet again, ' + N + '.')];
       if (P.ruins) return [say(hood, 'The King Slime fell. Good.'),
         say(hood, 'But the Ancient Dragon guards the Sky Temple. Its breath is fire, its claws are stone.'),
         say(hood, 'Jump over the flames, or dash straight through them. Do not stand and trade blows.')];
-      return [say(hood, '…You carry the Knight\'s Blade. So the old tales are true.'),
+      return [say(hood, ly ? '…A Wizard\'s Staff. Few still know how to wield one.' : '…You carry the Knight\'s Blade. So the old tales are true.'),
         say(zen, 'Who are you?'),
         say(hood, 'A friend… for now. The slimes are only a symptom. Something stirs above the clouds.')];
     }
     if (id === 'mira') {
-      var lines = [say(mira, 'Welcome back, Zen. Let me look at those wounds.')];
+      var lines = [say(mira, 'Welcome back, ' + N + '. Let me look at those wounds.')];
       if (!P.healed) {
         lines.push(say(mira, 'There. Good as new.', { onShow: function () {
-          var h = G.hero; h.hp = h.maxhp; h.mp = h.maxmp;
-          G.text(h.x, h.y - 130, 'Fully healed', '#6dff8a', 26); Sfx.play('potion');
+          G.heroes.forEach(function (h) { h.hp = h.maxhp; h.mp = h.maxmp; G.text(h.x, h.y - 130, 'Fully healed', '#6dff8a', 26); });
+          Sfx.play('potion');
         } }));
-        if (G.hero.potions < 3) lines.push(say(mira, 'And take these Red Potions. Press the potion button when you are hurt.', { onShow: function () {
-          G.hero.potions = 3; G.text(G.hero.x, G.hero.y - 160, 'Potions refilled', '#ff8fb0', 22);
+        if (G.heroes.some(function (h) { return h.potions < 3; })) lines.push(say(mira, 'And take these Red Potions. Press the potion button when you are hurt.', { onShow: function () {
+          G.heroes.forEach(function (h) { h.potions = Math.max(3, h.potions); G.text(h.x, h.y - 160, 'Potions refilled', '#ff8fb0', 22); });
         } }));
         P.healed = true;
       } else lines.push(say(mira, 'You are already in fine shape. Go on, the town is counting on you.'));
       return lines;
     }
     if (id === 'bram') {
+      if (P.temple) return [say(bram, 'Past the castle the road forks: up to the Sky Temple, or north into the snow at Frostfall Peaks.'),
+        say(bram, 'Golems of ice up there. Hit hard, and don\'t stand still when the ground turns blue.')];
       if (P.ruins) return [say(bram, 'The captain has opened the castle gate for you. The road up to the Sky Temple starts there.'),
         say(bram, 'Old soldier\'s advice: when something big winds up, dash. Don\'t be there when it lands.')];
-      return [say(bram, 'Halt— oh, it\'s you, Zen. The bridge behind me leads to the Whispering Ruins.'),
+      return [say(bram, 'Halt— oh, it\'s you, ' + N + '. The bridge behind me leads to the Whispering Ruins.'),
         say(bram, 'Tip from an old soldier: dash to slip through an attack, and jump over shockwaves.'),
         say(bram, 'And keep your potions handy.')];
     }
     if (id === 'stall') {
       if (!P.gift) {
         P.gift = true;
-        return [{ name: 'Merchant', portrait: null, text: 'Fresh bread! Sweet apples! …Oh, Zen! Here, a Red Potion on the house.', onShow: function () {
+        return [{ name: 'Merchant', portrait: null, text: 'Fresh bread! Sweet apples! …Oh, ' + N + '! Here, a Red Potion on the house.', onShow: function () {
           G.hero.potions = Math.min(9, G.hero.potions + 1); G.text(G.hero.x, G.hero.y - 130, 'Potion +1', '#ff8fb0', 22); Sfx.play('potion');
         } }];
       }
@@ -157,30 +161,43 @@ var Town = {
 
   objective: function () {
     var P = this.progress;
-    if (P.temple) return 'The Ancient Dragon is defeated';
+    if (P.peaks) return 'Zenithia is safe – for now';
+    if (P.temple) return 'Take the castle road north to Frostfall Peaks';
     if (P.ruins) return 'Go through the castle gate to the Sky Temple';
     return 'Cross the south bridge to the Whispering Ruins';
   },
 
   // ---------------------------------------------------------------- exits
   update: function (dt) {
-    var h = G.hero;
-    this.near = Dialog.active ? null : this.closest();
-    if (this.exitLock > 0) { this.exitLock -= dt; return; }
-    if (h.state === 'dead' || Dialog.active) return;
     var self = this;
+    this.near = null;
+    if (!Dialog.active) G.heroes.forEach(function (x) { G.hero = x; if (!self.near) self.near = self.closest(); });
+    G.hero = G.heroes[0];
+    if (this.exitLock > 0) { this.exitLock -= dt; return; }
+    if (Dialog.active) return;
+    // whoever walks into an exit asks for the whole party
+    var h = null;
+    G.heroes.forEach(function (x) { if ((x.y > 690 && x.x > 760 && x.x < 945) || (x.y < 214 && x.x > 970 && x.x < 1068)) h = x; });
+    if (!h) return;
+    G.hero = h;
     if (h.y > 690 && h.x > 760 && h.x < 945) {
       this.ask('Cross the bridge to the Whispering Ruins?', 0, function () { h.y = 660; });
     } else if (h.y < 214 && h.x > 970 && h.x < 1068) {
       if (!this.progress.ruins) {
-        Dialog.open([{ name: 'Gate Guard', portrait: 'assets/ui/npc_bram.png', text: 'The road to the Sky Temple is closed until the ruins are safe. Help the town first, Zen.' }],
+        Dialog.open([{ name: 'Gate Guard', portrait: 'assets/ui/npc_bram.png', text: 'The road to the Sky Temple is closed until the ruins are safe. Help the town first, ' + CLASSES[h.cls].name + '.' }],
           function () { h.y = 240; self.exitLock = 0.4; });
+      } else if (this.progress.temple) {
+        Dialog.open([{ name: CLASSES[h.cls].name, portrait: h.cls, text: 'Where to?', choices: [
+          { label: 'Frostfall Peaks', fn: function () { if (self.onTravel) self.onTravel(2); } },
+          { label: 'Sky Temple', fn: function () { if (self.onTravel) self.onTravel(1); } },
+          { label: 'Not yet', fn: function () { h.y = 240; self.exitLock = 0.4; } }
+        ] }]);
       } else this.ask('Take the castle road up to the Sky Temple?', 1, function () { h.y = 240; });
     }
   },
   ask: function (q, level, back) {
     var self = this;
-    Dialog.open([{ name: 'Zen', portrait: 'zen', text: q, choices: [
+    Dialog.open([{ name: CLASSES[G.hero.cls].name, portrait: G.hero.cls, text: q, choices: [
       { label: 'Set out', fn: function () { if (self.onTravel) self.onTravel(level); } },
       { label: 'Not yet', fn: function () { back(); self.exitLock = 0.4; } }
     ] }]);

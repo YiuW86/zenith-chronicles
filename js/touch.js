@@ -50,6 +50,11 @@ var TouchPad = {
         var onBtn = this.btnAt(t.clientX, t.clientY);
         // title / cleared / game-over screens: a tap anywhere confirms
         if (!onBtn && /^(title|over|clear|ending)$/.test(window.zcScreen || '')) { this.latch |= 1; continue; }
+        if (!onBtn && window.zcScreen === 'select') {      // tap a hero card to choose and confirm
+          var card = null, under = document.elementsFromPoint ? document.elementsFromPoint(t.clientX, t.clientY) : [];
+          for (var u = 0; u < under.length && !card; u++) if (/^sel-(zen|lyra)$/.test(under[u].id)) card = under[u];
+          if (card) { Input.onPick(0, card.id.replace('sel-', '')); this.latch |= 1; continue; }
+        }
         if (this.stickId === null && t.clientX < window.innerWidth * 0.4 && t.clientY > window.innerHeight * 0.25) {
           this.stickId = t.identifier;
           // the stick re-centres where the thumb lands (floating stick)
@@ -100,12 +105,19 @@ var TouchPad = {
   // button cooldowns / potion count, a few times a second
   hudT: 0,
   update: function (dt) {
-    if (!this.on || !G.hero) return;
+    if (!this.on || !G.heroes || !G.heroes.length) return;
     this.hudT -= dt; if (this.hudT > 0) return; this.hudT = 0.1;
-    var h = G.hero;
-    this.cd('t-sk1', h.cd1 / SKILLS.sk1.cd, h.mp < SKILLS.sk1.mp);
-    this.cd('t-sk2', h.cd2 / SKILLS.sk2.cd, h.mp < SKILLS.sk2.mp);
-    this.cd('t-dash', (h.dashCd || 0) / 0.65, false);
+    var h = G.heroFor(0) || G.heroes[0]; if (!h) return;
+    var SK = heroSkills(h);
+    if (this.cls !== h.cls) {     // skill buttons show the hero's own skills
+      this.cls = h.cls;
+      document.getElementById('t-sk1').style.backgroundImage = 'url(' + SK.sk1.icon + ')';
+      document.getElementById('t-sk2').style.backgroundImage = 'url(' + SK.sk2.icon + ')';
+      document.querySelector('#t-sk1 em').textContent = SK.sk1.mp;
+      document.querySelector('#t-sk2 em').textContent = SK.sk2.mp;
+    }
+    this.cd('t-sk1', h.cd1 / SK.sk1.cd, h.mp < SK.sk1.mp);
+    this.cd('t-sk2', h.cd2 / SK.sk2.cd, h.mp < SK.sk2.mp);
     document.getElementById('t-potc').textContent = h.potions;
     document.getElementById('t-pot').classList.toggle('nomp', h.potions === 0);
   },

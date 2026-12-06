@@ -54,29 +54,59 @@ var Net = {
     });
   },
 
+  // Two phones can join: each gets a player slot. A phone that reconnects (same phone id) gets its slot back.
   accept: function (c) {
     var self = this;
     c.on('open', function () {
-      // Newest phone wins: a reconnecting phone replaces the old link.
-      if (self.conn && self.conn !== c) { try { self.conn.close(); } catch (e) {} }
-      self.conn = c;
-      self.setStatus('connected', 'Phone connected');
-      self.send({ m: 'welcome' });
+      var pid = (c.metadata && c.metadata.pid) || c.peer, slot = -1, i;
+      for (i = 0; i < 2; i++) if (self.pids[i] === pid) slot = i;            // the same phone coming back
+      if (slot < 0) {
+        // with on-screen touch controls player 1 is the person holding the device, so phones start at player 2
+        var order = (typeof TouchPad !== 'undefined' && TouchPad.on) ? [1, 0] : [0, 1];
+        for (i = 0; i < 2 && slot < 0; i++) if (!self.isConnected(order[i])) slot = order[i];
+      }
+      if (slot < 0) { try { c.send({ m: 'full' }); } catch (e) {} setTimeout(function () { c.close(); }, 500); return; }
+      var old = self.conns[slot];
+      if (old && old !== c) { try { old.close(); } catch (e) {} }
+      self.conns[slot] = c; self.pids[slot] = pid;
+      self.updateStatus();
+      try { c.send({ m: 'welcome', p: slot + 1 }); } catch (e) {}
+      if (self.onJoin) self.onJoin(slot);
     });
-    c.on('data', function (d) { if (c === self.conn && self.onData) self.onData(d); });
+    c.on('data', function (d) { var s = self.conns.indexOf(c); if (s >= 0 && self.onData) self.onData(d, s); });
     var gone = function () {
-      if (c !== self.conn) return;
-      self.conn = null;
-      self.setStatus('lost', 'Phone disconnected – scan again to reconnect');
+      var s = self.conns.indexOf(c);
+      if (s < 0) return;
+      self.conns[s] = null;
+      self.updateStatus();
+      if (self.onLeave) self.onLeave(s);
     };
     c.on('close', gone);
     c.on('error', gone);
   },
+  conns: [null, null], pids: [null, null],
+  onJoin: null, onLeave: null,
 
-  isConnected: function () { return !!(this.conn && this.conn.open); },
+  updateStatus: function () {
+    var n = this.count();
+    if (n === 2) this.setStatus('connected', 'Two phones connected');
+    else if (n === 1) this.setStatus('connected', 'Phone connected (P' + (this.isConnected(0) ? 1 : 2) + ') – a second phone can join');
+    else this.setStatus('lost', 'Phone disconnected – scan again to reconnect');
+  },
 
-  send: function (msg) {
-    if (this.isConnected()) { try { this.conn.send(msg); } catch (e) {} }
+  // slot given: that phone; no slot: any phone
+  isConnected: function (slot) {
+    if (slot === undefined) return this.isConnected(0) || this.isConnected(1);
+    var c = this.conns[slot];
+    return !!(c && c.open);
+  },
+  count: function () { return (this.isConnected(0) ? 1 : 0) + (this.isConnected(1) ? 1 : 0); },
+
+  send: function (msg, slot) {
+    for (var i = 0; i < 2; i++) {
+      if (slot !== undefined && slot !== i) continue;
+      if (this.isConnected(i)) { try { this.conns[i].send(msg); } catch (e) {} }
+    }
   },
 
   setStatus: function (s, text) {

@@ -1,10 +1,13 @@
-// Screens and the main loop: title (with pairing QR) -> town hub <-> levels; pause = character screen.
+// Screens and the main loop: title (with pairing QR) -> hero select -> town hub <-> levels; pause = character screen.
+// Up to two players: player 1 (keyboard / remote / touch / first phone) and player 2 (second phone or gamepad),
+// who can join at any time. Each picks Zen or Lyra; both may pick the same hero.
 (function () {
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d', { alpha: false });
   var $ = function (id) { return document.getElementById(id); };
   var screen = 'boot';
-  var heroAtLevelStart = null;
+  var party = null;        // the players' stats at the start of the current area (retry / travel use them)
+  var parked = [null, null];   // stats of a player who left, restored when they come back
 
   function fit() {
     var s = Math.min(window.innerWidth / W, window.innerHeight / H);
@@ -14,7 +17,7 @@
   window.addEventListener('resize', fit); fit();
 
   function show(id) {
-    ['title', 'loading', 'pause', 'over', 'clear', 'ending'].forEach(function (n) {
+    ['title', 'select', 'loading', 'pause', 'over', 'clear', 'ending'].forEach(function (n) {
       $(n).classList.toggle('on', n === id);
     });
   }
@@ -26,49 +29,109 @@
     if (s === 'title') show('title');
     else if (s === 'play') show(null);
     else show(s);
-    if (s === 'pause') CharScreen.open();
     Net.send({ m: 'screen', s: s });
   }
 
-  // ---------------------------------------------------------- flow
-  var SPAWN = { start: { x: 600, y: 470, face: 1 }, bridge: { x: 850, y: 655, face: -1 }, gate: { x: 1018, y: 250, face: -1 } };
-  function snapshot() {
-    var keep = {}, h = G.hero;
+  // ---------------------------------------------------------- players
+  function padCount() {
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [], n = 0;
+    for (var i = 0; i < pads.length; i++) if (pads[i]) n++;
+    return n;
+  }
+  // player 2 is in the game while their phone (or a second gamepad) is connected
+  function present(slot) { return slot === 0 || Net.isConnected(1) || padCount() >= 2; }
+  function snap(h) {
+    var keep = { slot: h.slot };
     STAT_KEYS.forEach(function (k) { keep[k] = h[k]; });
     return keep;
   }
-  function startGame() {
-    heroAtLevelStart = G.newHero();
-    Town.progress = { ruins: false, temple: false, gift: false, healed: false, met: {} };
+  function snapshot() { return G.heroes.map(snap); }
+
+  // ---------------------------------------------------------- hero select
+  var pick = [{ cls: 'zen', ready: false }, { cls: 'lyra', ready: false }];
+  function openSelect() { pick[0].ready = pick[1].ready = false; go('select'); renderSelect(); }
+  function renderSelect() {
+    var p2 = present(1);
+    ['zen', 'lyra'].forEach(function (c) {
+      var tags = '';
+      for (var s = 0; s < 2; s++) {
+        if (s === 1 && !p2) continue;
+        if (pick[s].cls === c) tags += '<span class="ptag p' + (s + 1) + (pick[s].ready ? ' ready' : '') + '">P' + (s + 1) + (pick[s].ready ? ' ✔' : '') + '</span>';
+      }
+      $('sel-' + c).querySelector('.tags').innerHTML = tags;
+      $('sel-' + c).classList.toggle('picked', pick[0].cls === c || (p2 && pick[1].cls === c));
+    });
+    $('sel-p2').innerHTML = p2 ? 'Player 2 is here – ◀▶ to choose, ⚔ when ready'
+      : 'Player 2: scan the QR code with a second phone to join <div class="qr sel-qr" data-qr></div><b data-room-code></b>';
+    Net.renderQr();
+  }
+  function updateSelect() {
+    var changed = false, p2 = present(1);
+    for (var s = 0; s < 2; s++) {
+      if (s === 1 && !p2) { pick[1].ready = false; continue; }
+      var P = Input.pl[s];
+      if (!pick[s].ready && (P.pressed('dash') || (Math.abs(P.x) > 0.5 && !P.navLock))) {
+        pick[s].cls = pick[s].cls === 'zen' ? 'lyra' : 'zen'; changed = true; Sfx.play('select');
+      }
+      P.navLock = Math.abs(P.x) > 0.5;
+      if (P.pressed('atk')) { pick[s].ready = true; changed = true; Sfx.play('confirm'); }
+      if (P.pressed('menu')) { if (pick[s].ready) { pick[s].ready = false; changed = true; } else if (s === 0) { go('title'); return; } }
+    }
+    if (changed) renderSelect();
+    if (pick[0].ready && (!p2 || pick[1].ready)) startGame(p2);
+  }
+  Input.onPick = function (slot, cls) {
+    if (!CLASSES[cls]) return;
+    if (screen === 'select') { pick[slot].cls = cls; renderSelect(); return; }
+    var h = G.heroFor(slot);
+    if (h && h.cls !== cls && (screen === 'play' || screen === 'pause')) {
+      G.switchClass(h, cls);
+      if (screen === 'pause') CharScreen.render();
+    } else if (!h) pick[slot].cls = cls;
+  };
+
+  // ---------------------------------------------------------- flow
+  var SPAWN = { start: { x: 600, y: 470, face: 1 }, bridge: { x: 850, y: 655, face: -1 }, gate: { x: 1018, y: 250, face: -1 } };
+  function startGame(withP2) {
+    party = [G.newHero(pick[0].cls)];
+    party[0].slot = 0;
+    if (withP2) { var p = G.newHero(pick[1].cls); p.slot = 1; party.push(p); }
+    parked = [null, null];
+    Town.progress = { ruins: false, temple: false, peaks: false, gift: false, healed: false, met: {} };
     loadTown(SPAWN.start);
   }
   function loadTown(spawn) {
     go('loading');
     $('loading-name').textContent = Town.level.name;
     Assets.loadLevel(Town.level).then(function () {
-      G.startTown(heroAtLevelStart, spawn);
+      G.startTown(party, spawn);
       go('play');
     }).catch(function (e) { $('loading-name').textContent = 'Could not load: ' + e.message; });
   }
-  function exitSpawn(levelIndex) { return levelIndex === 1 ? SPAWN.gate : SPAWN.bridge; }
-  Town.onTravel = function (i) { heroAtLevelStart = snapshot(); loadLevel(i); };
+  function exitSpawn(levelIndex) { return levelIndex >= 1 ? SPAWN.gate : SPAWN.bridge; }
+  Town.onTravel = function (i) { party = snapshot(); loadLevel(i); };
   function loadLevel(i) {
     go('loading');
     $('loading-name').textContent = LEVELS[i].name;
     Assets.loadLevel(LEVELS[i]).then(function () {
-      G.startLevel(i, heroAtLevelStart);
+      G.startLevel(i, party);
       go('play');
     }).catch(function (e) { $('loading-name').textContent = 'Could not load: ' + e.message; });
   }
   G.onLevelClear = function () {
-    var h = G.hero;
-    heroAtLevelStart = snapshot();
-    if (G.levelIndex === 0) Town.progress.ruins = true;
-    if (G.levelIndex === 1) Town.progress.temple = true;
-    var last = G.levelIndex >= LEVELS.length - 1;
+    party = snapshot();
+    var P = Town.progress;
+    if (G.levelIndex === 0) P.ruins = true;
+    if (G.levelIndex === 1) P.temple = true;
+    if (G.levelIndex === 2) P.peaks = true;
+    var last = G.levelIndex >= 1 && P.temple && P.peaks && !P.ended;    // both peaks and temple done: the ending
+    if (last) P.ended = true;
     $('clear-title').textContent = G.level.name + ' cleared!';
-    $('clear-stats').innerHTML = 'Monsters defeated: <b>' + G.kills + '</b><br>Zen is now <b>Lv. ' + h.lvl + '</b>';
+    $('clear-stats').innerHTML = 'Monsters defeated: <b>' + G.kills + '</b><br>' + G.heroes.map(function (h) {
+      return CLASSES[h.cls].name + ' is now <b>Lv. ' + h.lvl + '</b>';
+    }).join(' · ');
     $('clear-next').textContent = last ? 'Press ⚔ to continue' : 'Press ⚔ to return to Zenithia Town';
+    G.lastClear = last;
     go('clear');
   };
   G.onGameOver = function () { go('over'); };
@@ -80,25 +143,44 @@
     loadTown(exitSpawn(G.levelIndex));
   };
 
+  // player 2 drops in / leaves during play
+  function syncPlayers() {
+    if (!G.level) return;
+    var h2 = G.heroFor(1);
+    if (present(1) && !h2) {
+      var p1 = G.heroes[0];
+      var st = parked[1] || (function () { var n = G.newHero(pick[1].cls === p1.cls && !parked[1] ? (p1.cls === 'zen' ? 'lyra' : 'zen') : pick[1].cls, p1.lvl); return n; })();
+      G.addPlayer(1, st);
+    } else if (!present(1) && h2) {
+      if ((h2.goneT = (h2.goneT || 0) + 1 / 60) > 4) { parked[1] = snap(h2); G.removePlayer(1); }
+    } else if (h2) h2.goneT = 0;
+  }
+
   // ---------------------------------------------------------- phone status
   function phoneStatus() {
     var on = Net.isConnected();
-    var t = on ? '✔ Phone gamepad connected' : Net.statusText || 'Connecting…';
+    var t = on ? '✔ ' + Net.statusText : Net.statusText || 'Connecting…';
     var els = document.querySelectorAll('[data-phone-status]');
     for (var i = 0; i < els.length; i++) { els[i].textContent = t; els[i].classList.toggle('ok', on); }
+    if (screen === 'select') renderSelect();
   }
   Net.onStatus = function () { phoneStatus(); };
 
+  // each phone gets its own player's bars, cooldowns and hero
   var hudT = 0;
   function sendHud(dt) {
     hudT -= dt;
     if (hudT > 0 || !Net.isConnected()) return;
     hudT = 0.2;
-    var h = G.hero;
-    if (!h) { Net.send({ m: 'hud', s: screen }); return; }
-    Net.send({ m: 'hud', s: screen, hp: Math.ceil(h.hp), mhp: h.maxhp, mp: Math.floor(h.mp), mmp: h.maxmp, pot: h.potions,
-      c1: +(h.cd1 / SKILLS.sk1.cd).toFixed(2), c2: +(h.cd2 / SKILLS.sk2.cd).toFixed(2),
-      n1: h.mp < SKILLS.sk1.mp, n2: h.mp < SKILLS.sk2.mp, lvl: h.lvl, cd: +((h.dashCd || 0) / 0.65).toFixed(2) });
+    for (var slot = 0; slot < 2; slot++) {
+      if (!Net.isConnected(slot)) continue;
+      var h = (screen === 'play' || screen === 'pause') ? G.heroFor(slot) : null;
+      if (!h) { Net.send({ m: 'hud', s: screen, p: slot + 1, cls: pick[slot].cls }, slot); continue; }
+      var SK = heroSkills(h);
+      Net.send({ m: 'hud', s: screen, p: slot + 1, cls: h.cls, hp: Math.ceil(h.hp), mhp: h.maxhp, mp: Math.floor(h.mp), mmp: h.maxmp, pot: h.potions,
+        c1: +(h.cd1 / SK.sk1.cd).toFixed(2), c2: +(h.cd2 / SK.sk2.cd).toFixed(2),
+        n1: h.mp < SK.sk1.mp, n2: h.mp < SK.sk2.mp, lvl: h.lvl, cd: 0 }, slot);
+    }
   }
 
   // ---------------------------------------------------------- loop
@@ -109,12 +191,17 @@
     TouchPad.update(dt);
     switch (screen) {
       case 'title':
-        if (Input.pressed('atk')) { Sfx.unlock(); Sfx.play('confirm'); startGame(); }
+        if (Input.pressed('atk')) { Sfx.unlock(); Sfx.play('confirm'); openSelect(); }
         break;
+      case 'select': updateSelect(); break;
       case 'play':
-        if (!Dialog.active && Input.pressed('menu')) { Sfx.play('select'); go('pause'); break; }
-        // pause automatically if the phone drops mid-fight
-        if (wasConnected && !Net.isConnected()) { CharScreen.tab = 5; go('pause'); break; }  // Options shows the QR code
+        syncPlayers();
+        if (!Dialog.active) {
+          var who = Input.pl[0].pressed('menu') ? 0 : Input.pl[1].pressed('menu') ? 1 : -1;
+          if (who >= 0) { Sfx.play('select'); go('pause'); CharScreen.open(G.heroFor(who) || G.heroes[0]); break; }
+        }
+        // pause automatically if the only phone drops mid-fight (with two players the other keeps going)
+        if (wasConnected && !Net.isConnected() && !TouchPad.on) { CharScreen.tab = 5; go('pause'); CharScreen.open(G.heroes[0]); break; }
         if (Dialog.active) Dialog.update(dt);
         else G.update(dt);
         G.draw(ctx);
@@ -127,7 +214,7 @@
       case 'clear':
         if (Input.pressed('atk')) {
           Sfx.play('confirm');
-          if (G.levelIndex + 1 < LEVELS.length) loadTown(exitSpawn(G.levelIndex));
+          if (!G.lastClear) loadTown(exitSpawn(G.levelIndex));
           else { Assets.releaseLevel(); go('ending'); }
         }
         break;

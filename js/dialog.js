@@ -14,7 +14,7 @@ var Dialog = {
     var L = this.lines[this.i];
     this.shown = 0; this.choice = 0; this.typeT = 0;
     var p = document.getElementById('dlg-portrait');
-    if (L.portrait === 'zen') { p.style.display = ''; p.className = 'zen'; p.style.backgroundImage = ''; }
+    if (L.portrait === 'zen' || L.portrait === 'lyra') { p.style.display = ''; p.className = L.portrait; p.style.backgroundImage = ''; }
     else if (L.portrait) { p.style.display = ''; p.className = ''; p.style.backgroundImage = 'url(' + L.portrait + ')'; }
     else p.style.display = 'none';
     document.getElementById('dlg-name').textContent = L.name || '';
