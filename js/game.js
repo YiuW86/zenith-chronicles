@@ -1308,8 +1308,8 @@ var G = {
       if (e.state === 'dead') { a = 'defeat'; i = Math.min(2, Math.floor(e.t * 2.5)); alpha = Math.min(1, alpha * 2.5); }
       else if (e.state === 'chase') { a = 'walk'; i = Math.floor(e.anim * 7) % 4; }
       else if (e.state === 'claw') { a = 'claw'; i = Math.min(4, Math.floor(e.t / 0.2)); }
-      else if (e.state === 'fire') { if (e.t < 0.9) { a = 'roar'; i = Math.min(4, Math.floor(e.t / 0.18)); } else { a = 'fire'; i = 2 + Math.floor(e.t * 8) % 2; } }
-      else if (e.state === 'meteor') { a = 'meteor'; i = Math.min(3, Math.floor(e.t / 0.35)); }
+      else if (e.state === 'fire') { if (e.t < 0.9) { a = 'roar'; i = Math.min(4, Math.floor(e.t / 0.18)); } else { a = 'fire'; i = Math.min(3, 2 + Math.floor((e.t - 0.9) / 0.15)); } }
+      else if (e.state === 'meteor') { a = 'meteor'; i = Math.min(2, Math.floor(e.t / 0.35)); }
       if (e.flash > 0 && e.state === 'chase') { a = 'hurt'; i = 1; }
       Assets.draw(ctx, 'dragon', a, i, e.x, y, e.face < 0, s, alpha);
     } else {

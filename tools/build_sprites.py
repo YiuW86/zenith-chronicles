@@ -98,10 +98,10 @@ pack('mobs1', {'kingslime': R((350, 135, 445, 250)), 'wolf': R((510, 150, 645, 2
 pack('mobs2', {'skeleton': R((18, 302, 150, 425)), 'archer': R((145, 295, 255, 425)),
                'ghost': R((378, 295, 495, 425)), 'bat': R((135, 475, 265, 590)), 'golem': R((1265, 470, 1400, 590))})
 
-Sheet('dragon', SRC)
+Sheet('dragon', SRC, seal=2, pockets=False)
 dr = {
  'idle':   strip('dragon', (20, 160, 605, 270), 3, anchor=B),
- 'walk':   strip('dragon', (20, 300, 650, 402), 4, anchor=B),
+ 'walk':   strip('dragon', (20, 308, 650, 402), 4, anchor=B),
  'roar':   strip('dragon', (735, 370, 1525, 510), 5, anchor=B),
  'claw':   strip('dragon', (15, 708, 780, 830), 5, anchor=B),
  'fire':   strip('dragon', (780, 712, 1532, 832), 4, anchor=B),

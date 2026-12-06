@@ -31,7 +31,10 @@ def masked_blur(img, m, sigma):
 
 
 class Sheet:
-    def __init__(self, name, src='art', kind='parch', erase=(), shadow=True, calm_t=14, edge_only=False):
+    def __init__(self, name, src='art', kind='parch', erase=(), shadow=True, calm_t=14, edge_only=False, seal=0, pockets=True):
+        # seal: the background flood may not pass through openings narrower than about 2*seal+1 px
+        #       (gaps in the outline of sprites with large parchment-coloured areas, like the dragon's belly)
+        # pockets: also remove enclosed background-coloured areas
         self.name = name
         rgb = np.array(Image.open(f'{src}/{name}.png').convert('RGB'))
         self.rgb = rgb
@@ -68,10 +71,14 @@ class Sheet:
                 shadow = False
             self.k, self.res, self.bgs = k, res, bgs
         for x0, y0, x1, y1 in erase: like[y0:y1, x0:x1] = True      # labels printed on the sheet
-        lab, n = nd.label(like)
+        flood = nd.binary_opening(like, iterations=seal) if seal else like
+        lab, n = nd.label(flood)
         border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         border = border[border > 0]
         isbg = np.isin(lab, border)
+        if seal:   # give back the rim the opening took off, but no further
+            isbg = nd.binary_dilation(isbg, iterations=seal + 1, mask=like)
+            lab, n = nd.label(like & ~isbg)
         for x0, y0, x1, y1 in erase: isbg[y0:y1, x0:x1] = True
         # enclosed pockets that are really background
         idx = np.arange(1, n + 1)
@@ -83,7 +90,7 @@ class Sheet:
             dist = np.abs(a - bg).sum(-1)
             md = nd.mean(dist, lab, idx)
             msat = nd.mean(sat - bgs, lab, idx)
-            pocket = (size >= 24) & (md < 20) & (np.abs(msat) < 12) & (not edge_only)
+            pocket = (size >= 24) & (md < 20) & (np.abs(msat) < 12) & (not edge_only) & pockets
         isbg |= np.isin(lab, idx[pocket])
         if kind != 'checker' and shadow:
             # soft ground shadows with a hard rim: grow the background a few pixels into
@@ -130,20 +137,33 @@ class Sheet:
 
 
 def _runs(fg, n, gap=4, minw=14):
-    cols = fg.sum(0) > 0
+    """Column runs of a row of figures -> exactly n (start, end, split_left, split_right) when possible.
+    Too many runs: the closest neighbours are merged. Too few (figures whose cloaks, hair or effects touch):
+    the widest run is cut at the thinnest column between the figures (the valley of the column profile)."""
+    prof = fg.sum(0).astype(np.float32)
+    cols = prof > 0
     runs = []; start = None; last = -99
     for i, v in enumerate(cols):
         if v:
             if start is None: start = i
-            elif i - last > gap: runs.append((start, last + 1)); start = i
+            elif i - last > gap: runs.append([start, last + 1, False, False]); start = i
             last = i
-    if start is not None: runs.append((start, last + 1))
+    if start is not None: runs.append([start, last + 1, False, False])
     runs = [r for r in runs if r[1] - r[0] >= minw]
-    if n and len(runs) != n:
-        # merge the closest neighbours until n remain, or split evenly if too few
+    if n:
         while len(runs) > n:
             gaps = [runs[i + 1][0] - runs[i][1] for i in range(len(runs) - 1)]
-            j = int(np.argmin(gaps)); runs[j:j + 2] = [(runs[j][0], runs[j + 1][1])]
+            j = int(np.argmin(gaps)); runs[j:j + 2] = [[runs[j][0], runs[j + 1][1], runs[j][2], runs[j + 1][3]]]
+        sm = nd.uniform_filter1d(prof, 9)
+        while 0 < len(runs) < n:
+            avg = sum(r[1] - r[0] for r in runs) / n
+            j = max(range(len(runs)), key=lambda i: (runs[i][1] - runs[i][0]) / avg)
+            a, b, sl, sr = runs[j]; w = b - a
+            parts = max(2, int(round(w / avg)))
+            want = a + w / parts; lo = int(max(a + 8, want - 0.35 * w / parts)); hi = int(min(b - 8, want + 0.35 * w / parts))
+            if hi <= lo: break
+            c = lo + int(np.argmin(sm[lo:hi]))
+            runs[j:j + 1] = [[a, c, sl, True], [c, b, True, sr]]
     return runs
 
 
@@ -158,22 +178,36 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012):
     sizes = np.array(nd.sum(fg, lab, idx)); cents = nd.center_of_mass(fg, lab, idx)
     if cuts:
         xs = [0] + [c - x0 for c in cuts] + [x1 - x0]
-        runs = [(xs[i], xs[i + 1]) for i in range(len(xs) - 1)]
+        runs = [(xs[i], xs[i + 1], False, False) for i in range(len(xs) - 1)]
     else:
         runs = _runs(fg, n, gap)
+    W = fg.shape[1]; colx = np.arange(W)[None, :]
     frames = []
-    for (a, b) in runs:
+    for (a, b, sl, sr) in runs:
+        # whole parts whose centre is in the run; where the run was cut between touching figures,
+        # the parts crossing the cut are clipped at that column
         mine = [i for i in idx if a <= cents[i - 1][1] < b]
-        if not mine: continue
-        big = max(sizes[m - 1] for m in mine)
-        mine = [m for m in mine if sizes[m - 1] >= max(22, big * minpart)]
         sub = np.isin(lab, mine)
+        if sl or sr:
+            cross = np.zeros_like(fg)
+            for i in idx:
+                if i in mine or sizes[i - 1] <= 400: continue
+                xs_ = np.where(lab == i)[1]
+                if xs_.min() < b and xs_.max() >= a: cross |= lab == i
+            sub = sub | cross
+            if sl: sub &= colx >= a
+            if sr: sub &= colx < b
+        if not sub.any(): continue
+        l2, k2 = nd.label(sub)
+        s2 = np.array(nd.sum(sub, l2, np.arange(1, k2 + 1)))
+        keep = np.arange(1, k2 + 1)[s2 >= max(22, s2.max() * minpart)]
+        sub = np.isin(l2, keep)
         im, (ty, tx) = S.rgba(sub, box)
         ys, xs = np.where(sub)
         if anchor == 'head':
             # head = top 35% of the biggest shape (ignores sparks, '!' marks and stray leaves)
-            main = max(mine, key=lambda m: sizes[m - 1])
-            my, mx = np.where(lab == main)
+            main = keep[int(np.argmax(s2[keep - 1]))]
+            my, mx = np.where(l2 == main)
             top = my.min(); hh = top + int((my.max() - top) * 0.35)
             sel = my < hh
             ax = mx[sel].mean() - tx
