@@ -1,10 +1,13 @@
-// Character screen (opens with the Menu button): the hero's art (Zen or Lyra), stats, equipment and skills,
+// Character screen (opens with the Menu button): the hero's art, stats, equipment and skills,
 // with the Equipment / Skills / Stats / Items / Quests / Options tabs on the left.
-// Navigation: ▲▼ tabs, ▶ or ⚔ to browse a tab's items, ◀ / Menu to go back, Menu on the tabs resumes.
+// The ◀ ▶ arrows on the name plate go through the heroes (Zen, Lyra, Aelric): a companion's or the other
+// player's hero shows its own stats, and ⚔ "Play as" takes that hero over (the old one carries on as a companion).
+// Navigation: ▲▼ tabs, ▶ or ⚔ to browse a tab's items, ◀ from the tabs to the hero arrows, Menu to go back / resume.
 var CharScreen = {
   TABS: ['equipment', 'skills', 'stats', 'items', 'quests', 'options'],
   tab: 0,
-  focus: 'tabs',     // 'tabs' | 'right'
+  focus: 'tabs',     // 'tabs' | 'right' | 'hero' (the ◀ ▶ arrows on the name plate)
+  view: null,        // the hero class shown
   eqSel: 0, skSel: 0, optSel: 0,
   onResume: null, onQuit: null,
 
@@ -25,12 +28,38 @@ var CharScreen = {
   pct: function (v) { return Math.round(v * 100) + '%'; },
 
   hero: null,       // the hero of the player who opened the menu
-  h: function () { return (this.hero && G.heroes.indexOf(this.hero) >= 0) ? this.hero : G.heroes[0]; },
+  me: function () { return (this.hero && G.heroes.indexOf(this.hero) >= 0) ? this.hero : G.heroes[0]; },
+  // the hero on screen: your own, a companion or the other player's hero, or a preview at your level
+  h: function () {
+    var me = this.me(), v = this.view || me.cls;
+    if (v === me.cls) return me;
+    var other = G.heroOf(v, true) || G.heroOf(v, false);
+    if (other) return other;
+    if (!this.preview || this.preview.cls !== v || this.preview.lvl !== me.lvl) { this.preview = G.newHero(v, me.lvl); this.preview.preview = true; }
+    return this.preview;
+  },
   C: function () { return CLASSES[this.h().cls]; },
   open: function (hero) {
     this.hero = hero || G.heroes[0];
+    this.view = this.hero.cls;
     this.focus = 'tabs';
     this.render();
+  },
+  browse: function (d) {
+    var i = CLASS_ORDER.indexOf(this.view || this.me().cls);
+    this.view = CLASS_ORDER[(i + d + CLASS_ORDER.length) % CLASS_ORDER.length];
+    this.eqSel = 0; this.skSel = 0;
+    Sfx.play('select'); this.render();
+  },
+  playViewed: function () {
+    var me = this.me();
+    if (!this.view || this.view === me.cls) return;
+    this.hero = G.playAs(me, this.view);
+    this.view = this.hero.cls;
+    Sfx.play('confirm'); this.render();
+  },
+  tap: function (what) {
+    if (what === 'play') this.playViewed(); else { this.focus = 'hero'; this.browse(+what); }
   },
 
   statValue: function (k) {
@@ -68,7 +97,13 @@ var CharScreen = {
     this.$('cs-tabs').innerHTML = tabs;
     var C = this.C();
     document.querySelector('#pause .cs-art').src = C.art;
-    document.querySelector('#pause .cs-name').textContent = C.name + (G.heroes.length > 1 ? '  (P' + (h.slot + 1) + ')' : '');
+    var me = this.me(), who = h === me ? (G.players().length > 1 ? '  (P' + (h.slot + 1) + ')' : '') : h.preview ? '' : h.ai ? '  (CPU)' : '  (P' + (h.slot + 1) + ')';
+    document.querySelector('#pause .cs-name').textContent = C.name + who;
+    var play = this.$('cs-play');
+    play.className = 'cs-play' + (h !== me ? ' on' : '') + (this.focus === 'hero' ? ' focus' : '');
+    play.textContent = h === me ? '' : '⚔ Play as ' + C.name + (h.ai ? ' (take over)' : h.preview ? ' (keeps your level)' : '');
+    var arrows = document.querySelectorAll('#pause .cs-arrow');
+    for (var ai = 0; ai < arrows.length; ai++) arrows[ai].classList.toggle('focus', this.focus === 'hero');
     // name plate
     this.$('cs-lv').textContent = 'Lv. ' + h.lvl;
     this.$('cs-expbar').style.width = Math.round(100 * h.exp / h.next) + '%';
@@ -83,8 +118,10 @@ var CharScreen = {
     else if (t === 'options') html = this.optionsBox();
     this.$('cs-right').innerHTML = html;
     if (t === 'options') { var b = document.querySelector('#cs-right [data-qr]'); if (b) { Net.renderQr(); } }
-    this.$('cs-hint').textContent = this.focus === 'tabs'
-      ? '▲▼ choose tab' + (t === 'equipment' || t === 'skills' || t === 'options' ? '\n▶ / ⚔ browse' : '') + '\nMenu: back to the game'
+    this.$('cs-hint').textContent = this.focus === 'hero'
+      ? '◀▶ heroes' + (h !== me ? '\n⚔ play as ' + C.name : '') + '\n▲▼ / Menu: back to tabs'
+      : this.focus === 'tabs'
+      ? '▲▼ choose tab' + (t === 'equipment' || t === 'skills' || t === 'options' ? '\n▶ / ⚔ browse' : '') + '\n◀ heroes · Menu: back to the game'
       : '◀▶▲▼ browse' + (t === 'options' ? '\n⚔ select' : '') + '\nMenu: back to tabs';
   },
 
@@ -138,13 +175,13 @@ var CharScreen = {
       return '<div class="cs-skline' + (k.locked ? ' locked' : '') + (sel ? ' focus' : '') + '"><img src="' + k.icon + '"><div><b>' + k.name +
         '</b><small>' + meta + '</small><p>' + k.desc + '</p></div></div>';
     }).join('');
-    var note = this.h().cls === 'lyra' ? 'Staff: ⚔ fires magic bolts; the third press in a row sends a wide piercing arc.' : 'Sword: press ⚔ up to three times for a combo.';
+    var note = this.C().note;
     return this.box('Skills', list + '<p class="cs-note">' + note + ' Active skills gain a level every 3 hero levels.</p>', 'cs-full');
   },
 
   itemsBox: function () {
     var h = this.h();
-    return this.box('Items', '<div class="cs-skline"><img src="assets/ui/ctl_pot.png"><div><b>Red Potion × ' + h.potions +
+    return this.box('Items', '<div class="cs-skline"><img src="assets/ui/potion.png"><div><b>Red Potion × ' + h.potions +
       '</b><p>Restores 45% of max HP. Monsters sometimes drop one. Use it with the potion button.</p></div></div>', 'cs-full');
   },
 
@@ -171,14 +208,22 @@ var CharScreen = {
   },
 
   options: function () {
-    var other = this.h().cls === 'zen' ? 'Lyra' : 'Zen';
-    return ['Sound: ' + (Sfx.on ? 'On' : 'Off'), 'Play as ' + other + ' (keeps level)', G.level && G.level.town ? 'Return to title' : 'Retreat to town', 'Resume game'];
+    return ['Sound: ' + (Sfx.on ? 'On' : 'Off'), 'Companions (computer-controlled heroes): ' + (G.companions ? 'On' : 'Off'),
+      G.level && G.level.town ? 'Return to title' : 'Retreat to town', 'Resume game'];
   },
 
   // ------------------------------------------------------------ input
   update: function () {
     var t = this.TABS[this.tab], nav = Input.nav, changed = false;
+    if (this.focus === 'hero') {
+      if (nav === 'left') { this.browse(-1); return; }
+      if (nav === 'right') { this.browse(1); return; }
+      if (Input.pressed('atk')) { this.playViewed(); Input.clear(); return; }
+      if (nav === 'up' || nav === 'down' || Input.pressed('menu')) { this.focus = 'tabs'; this.render(); Input.clear(); return; }
+      return;
+    }
     if (this.focus === 'tabs') {
+      if (nav === 'left') { this.focus = 'hero'; changed = true; }
       if (nav === 'up') { this.tab = (this.tab + 5) % 6; changed = true; }
       if (nav === 'down') { this.tab = (this.tab + 1) % 6; changed = true; }
       if ((nav === 'right' || Input.pressed('atk')) && (t === 'equipment' || t === 'skills' || t === 'options')) {
@@ -204,7 +249,10 @@ var CharScreen = {
         if (Input.pressed('atk')) {
           Sfx.play('confirm');
           if (this.optSel === 0) { Sfx.on = !Sfx.on; changed = true; }
-          else if (this.optSel === 1) { this.hero = G.switchClass(this.h(), this.h().cls === 'zen' ? 'lyra' : 'zen'); this.eqSel = 0; this.skSel = 0; changed = true; }
+          else if (this.optSel === 1) {
+            G.companions = !G.companions; G.syncCompanions(); changed = true;
+            try { localStorage.setItem('zc-comp', G.companions ? 'on' : 'off'); } catch (e) {}
+          }
           else if (this.optSel === 2) { this.focus = 'tabs'; if (G.level.town) { if (this.onQuit) this.onQuit(); } else if (this.onTown) this.onTown(); return; }
           else { this.focus = 'tabs'; if (this.onResume) this.onResume(); return; }
         }

@@ -7,28 +7,30 @@ var W = 1280, H = 720;
 var LEVELS = [
   {
     name: 'Whispering Ruins', bg: 'forest',
-    sheets: ['slime_blue', 'slime_green', 'mobs1'],
+    sheets: ['slime_blue', 'slime_green', 'mobs1', 'sprout', 'flytrap', 'eyeflower', 'cactus'],
     floor: { top: 470, bot: 695, tl: 30, tr: 1250, bl: 20, br: 1260 },
-    quest: 'Clear the slimes from the old forest ruins and defeat the King Slime.',
+    quest: 'Clear the slimes and the wild plants from the old forest ruins and defeat the King Slime.',
     waves: [
-      [['slime', 3]],
-      [['slime', 2], ['gslime', 2]],
-      [['wolf', 2], ['bee', 2]],
-      [['mushroom', 2], ['gslime', 2], ['wolf', 1]],
-      [['kingslime', 1], ['slime', 2]]
+      [['slime', 2], ['sprout', 2]],
+      [['sprout', 2], ['gslime', 2], ['cactus', 1]],
+      [['wolf', 2], ['bee', 2], ['eyeflower', 1]],
+      [['flytrap', 2], ['eyeflower', 2], ['sprout', 1]],
+      [['mushroom', 2], ['cactus', 2], ['gslime', 1], ['wolf', 1]],
+      [['kingslime', 1], ['sprout', 2]]
     ]
   },
   {
     name: 'Sky Temple', bg: 'temple',
-    sheets: ['slime_purple', 'mobs2', 'dragon'],
+    sheets: ['slime_purple', 'mobs2', 'dragon', 'imp', 'batdemon', 'brute', 'eyeorb'],
     floor: { top: 360, bot: 695, tl: 300, tr: 980, bl: 90, br: 1190 },
-    quest: 'Climb to the Sky Temple and face the Ancient Dragon.',
+    quest: 'Climb to the Sky Temple, drive out the demons and face the Ancient Dragon.',
     waves: [
-      [['skeleton', 3]],
-      [['skeleton', 2], ['archer', 2]],
+      [['skeleton', 2], ['imp', 2]],
+      [['skeleton', 2], ['archer', 1], ['batdemon', 2]],
       [['ghost', 2], ['bat', 2], ['pslime', 2]],
-      [['golem', 1], ['archer', 2], ['skeleton', 1]],
-      [['dragon', 1]]
+      [['brute', 1], ['imp', 2], ['eyeorb', 1]],
+      [['golem', 1], ['archer', 2], ['eyeorb', 1], ['batdemon', 1]],
+      [['dragon', 1], ['imp', 1]]
     ]
   },
   {
@@ -64,7 +66,17 @@ var MOBS = {
   // animated monsters (sheets with idle / walk / attack / hurt / defeat)
   wind:     { name: 'Gale Spirit',  sheet: 'wind', anims: true, face: 1, hp: 300, atk: 52, def: 10, spd: 150, exp: 60, scale: 1.0, r: 42, ai: 'ranged', shot: 'gust' },
   frostgolem:{ name: 'Frost Golem', sheet: 'frostgolem', anims: true, face: 1, hp: 650, atk: 72, def: 24, spd: 62, exp: 120, scale: 1.0, r: 56, ai: 'melee', heavy: true, element: 'ice' },
-  colossus: { name: 'Frost Colossus', sheet: 'frostgolem', anims: true, face: 1, hp: 6000, atk: 82, def: 22, spd: 72, exp: 1200, scale: 2.1, r: 120, ai: 'colossus', boss: true, element: 'ice' }
+  colossus: { name: 'Frost Colossus', sheet: 'frostgolem', anims: true, face: 1, hp: 6000, atk: 82, def: 22, spd: 72, exp: 1200, scale: 2.1, r: 120, ai: 'colossus', boss: true, element: 'ice' },
+  // fully animated monsters (idle / walk / run / attack / hurt / defeat, plus their projectile 'shot' and its 'impact')
+  //  ai 'hybrid': bites up close, shoots from afar · 'beam': a straight beam down a line · lift: floats above the ground
+  sprout:   { name: 'Sproutling', sheet: 'sprout',    full: true, face: 1, hp: 90,  atk: 24, def: 3,  spd: 115, exp: 18, scale: 0.95, r: 34, ai: 'ranged', mshot: true },
+  flytrap:  { name: 'Snapjaw',    sheet: 'flytrap',   full: true, face: 1, hp: 260, atk: 40, def: 8,  spd: 72,  exp: 40, scale: 1.0, r: 46, ai: 'hybrid', mshot: true },
+  eyeflower:{ name: 'Gazebloom',  sheet: 'eyeflower', full: true, face: 1, hp: 170, atk: 36, def: 5,  spd: 85,  exp: 32, scale: 1.0, r: 38, ai: 'ranged', mshot: true },
+  cactus:   { name: 'Pricklet',   sheet: 'cactus',    full: true, face: 1, hp: 230, atk: 34, def: 12, spd: 80,  exp: 34, scale: 1.0, r: 42, ai: 'hybrid', mshot: true },
+  imp:      { name: 'Fire Imp',   sheet: 'imp',       full: true, face: 1, hp: 210, atk: 44, def: 8,  spd: 185, exp: 38, scale: 1.0, r: 38, ai: 'melee', element: 'fire' },
+  batdemon: { name: 'Dusk Bat',   sheet: 'batdemon',  full: true, face: 1, hp: 190, atk: 42, def: 6,  spd: 150, exp: 42, scale: 0.95, r: 44, ai: 'ranged', mshot: true, lift: 42 },
+  brute:    { name: 'Skull Brute', sheet: 'brute',    full: true, face: 1, hp: 820, atk: 80, def: 26, spd: 64,  exp: 140, scale: 1.25, r: 60, ai: 'hybrid', heavy: true, mshot: true },
+  eyeorb:   { name: 'Void Eye',   sheet: 'eyeorb',    full: true, face: 1, hp: 260, atk: 50, def: 14, spd: 72,  exp: 50, scale: 1.0, r: 40, ai: 'beam', lift: 24 }
 };
 
 // Playable heroes. Equipment bonuses are already part of the stats. Each player picks one; both may pick the same hero.
@@ -74,6 +86,11 @@ var CLASSES = {
     base: { maxhp: 240, maxmp: 120, atk: 18, def: 2, spd: 100, crit: 0.05, acc: 0.92, eva: 0.05, resfire: 0.05, resice: 0.10 },
     grow: { maxhp: 55, maxmp: 14, atk: 7, def: 3 },
     weapon: 'sword', blurb: 'Sword knight. Three-hit combos up close, an ice wave and a ring of fire.',
+    melee: true, regen: 4, hud: ['ctl_sk1', 'ctl_sk2'],
+    // which frames of the sheet play for each action, and the portrait faces [normal, hurt, low HP]
+    look: { walk: 6, attack: [[0, 1], [2, 3], [4, 5]], sk1: [2, 3], skill: [0, 1, 1], hurt: [0, 1], down: [2, 3], death: [0, 1, 2],
+      face: [0, 1, 2], faceY: 150, faceS: 0.95 },
+    note: 'Sword: press ⚔ up to three times for a combo.',
     equip: [
       { name: 'Knight\'s Blade',   icon: 'eq0', bonus: { atk: 12, crit: 0.05 }, desc: 'A blade passed down through generations.' },
       { name: 'Steel Helm',       icon: 'eq1', bonus: { def: 4, maxhp: 30 },   desc: 'Dented, but it has never failed.' },
@@ -99,6 +116,10 @@ var CLASSES = {
     base: { maxhp: 200, maxmp: 170, atk: 17, def: 1, spd: 104, crit: 0.08, acc: 0.95, eva: 0.07, resfire: 0.05, resice: 0.05 },
     grow: { maxhp: 45, maxmp: 20, atk: 7, def: 2 },
     weapon: 'staff', blurb: 'Battle mage. Magic bolts from range, a vortex that pulls foes in and a crystal storm.',
+    regen: 6, hud: ['lsk0', 'lsk1'],
+    look: { walk: 7, attack: [[1, 2], [3, 4], [4, 5]], sk1: [3, 4], skill: [0, 1, 2], hurt: [0, 1], down: [1, 2], death: [0, 1, 2, 3],
+      face: [0, 3, 2], faceY: 146, faceS: 1.0 },
+    note: 'Staff: ⚔ fires magic bolts; the third press in a row sends a wide piercing arc.',
     equip: [
       { name: 'Wizard\'s Staff',   icon: 'leq0', bonus: { atk: 12, maxmp: 20 }, desc: 'A staff that channels ancient magic.' },
       { name: 'Arcane Hat',       icon: 'leq1', bonus: { maxmp: 20, resice: 0.05 }, desc: 'Wide-brimmed and humming with old spells.' },
@@ -117,9 +138,38 @@ var CLASSES = {
       { name: 'Sun Sigil',      icon: 'assets/ui/cs/lsk2.png', locked: true, desc: 'A golden circle that heals allies standing inside it.' },
       { name: 'Shadow Familiar', icon: 'assets/ui/cs/lsk3.png', locked: true, desc: 'Summons a shade that fights at Lyra\'s side.' }
     ]
+  },
+  aelric: {
+    name: 'Aelric', title: 'Ranger', sheet: 'aelric', portraits: 'aelric_portraits', art: 'assets/ui/cs/aelric_full.jpg', card: 'assets/ui/aelric.jpg',
+    base: { maxhp: 215, maxmp: 140, atk: 17, def: 1, spd: 110, crit: 0.10, acc: 0.95, eva: 0.08, resfire: 0.05, resice: 0.05 },
+    grow: { maxhp: 48, maxmp: 16, atk: 7, def: 2 },
+    weapon: 'bow', blurb: 'Elf archer. Fast arrows from afar, a piercing gale arrow and a rain of arrows.',
+    regen: 5, hud: ['ask0', 'ask1'],
+    look: { walk: 6, attack: [[1, 2], [2, 3], [3, 4]], sk1: [3, 4], skill: [0, 1, 2], hurt: [0, 1], down: [1, 2], death: [1, 2, 3],
+      face: [0, 3, 2], faceY: 146, faceS: 1.0 },
+    note: 'Bow: ⚔ looses arrows; the third press in a row fires a glowing charged arrow that pierces.',
+    equip: [
+      { name: 'Forest Bow',     icon: 'aeq0', bonus: { atk: 12, crit: 0.05 }, desc: 'A bow made from ancient forest wood.' },
+      { name: 'Ranger Hood',    icon: 'aeq1', bonus: { eva: 0.03, maxhp: 20 }, desc: 'Deep green, for hiding among the leaves.' },
+      { name: 'Leafweave Cloak', icon: 'aeq2', bonus: { eva: 0.04, resice: 0.05 }, desc: 'Light as a leaf, warm as moss.' },
+      { name: 'Ranger Tunic',   icon: 'aeq3', bonus: { def: 4, maxhp: 30 }, desc: 'Soft leather stitched with elven thread.' },
+      { name: 'Archer Gloves',  icon: 'aeq4', bonus: { acc: 0.03, atk: 3 }, desc: 'Worn smooth by ten thousand bowstrings.' },
+      { name: 'Wayfinder Boots', icon: 'aeq5', bonus: { spd: 10, eva: 0.02 }, desc: 'They never lose the trail.' }
+    ],
+    skills: {
+      sk1: { name: 'Gale Arrow',  mp: 20, cd: 1.2, mult: 1.6, icon: 'assets/ui/cs/ask0.png', desc: 'A whirling arrow of wind and leaves that pierces every foe in a line.' },
+      sk2: { name: 'Arrow Rain',  mp: 36, cd: 4.5, mult: 0.75, icon: 'assets/ui/cs/ask1.png', desc: 'Marks a spot ahead; arrows rain down on it, hitting everything inside again and again.' }
+    },
+    list: [
+      { key: 'sk1', icon: 'assets/ui/cs/ask0.png' },
+      { key: 'sk2', icon: 'assets/ui/cs/ask1.png' },
+      { name: 'Shadow Step',     icon: 'assets/ui/cs/ask2.png', locked: true, desc: 'Vanish into the leaves and reappear behind a foe.' },
+      { name: 'Nature\'s Ascent', icon: 'assets/ui/cs/ask3.png', locked: true, desc: 'The forest lifts Aelric up – and all his arrows with him.' }
+    ]
   }
 };
-var STAT_KEYS = ['cls', 'lvl', 'exp', 'next', 'maxhp', 'maxmp', 'atk', 'def', 'spd', 'crit', 'acc', 'eva', 'resfire', 'resice', 'potions'];
+var CLASS_ORDER = ['zen', 'lyra', 'aelric'];
+var STAT_KEYS = ['cls', 'ai', 'lvl', 'exp', 'next', 'maxhp', 'maxmp', 'atk', 'def', 'spd', 'crit', 'acc', 'eva', 'resfire', 'resice', 'potions'];
 function heroSkills(h) { return CLASSES[(h && h.cls) || 'zen'].skills; }
 
 // ---------------------------------------------------------------- helpers
@@ -130,6 +180,8 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 var G = {
   level: null, levelIndex: 0,
   hero: null, heroes: [], enemies: [], shots: [], fx: [], texts: [], marks: [], drops: [],
+  companions: !(window.localStorage && localStorage.getItem('zc-comp') === 'off'),   // computer-controlled allies on/off
+  bench: {},     // stats of companions that stepped out (a player took their hero, or companions were switched off)
   wave: 0, waveT: 0, spawnQueue: [], boss: null,
   shake: 0, hitStop: 0, banner: null, time: 0,
   onLevelClear: null, onGameOver: null,
@@ -169,7 +221,7 @@ var G = {
   },
   // same player, other hero: keeps level, EXP and potions
   switchClass: function (h, cls) {
-    var n = this.newHero(cls, h.lvl), keep = ['x', 'y', 'face', 'slot', 'inp', 'potions', 'exp'];
+    var n = this.newHero(cls, h.lvl), keep = ['x', 'y', 'face', 'slot', 'inp', 'potions', 'exp', 'ai', 'brain'];
     keep.forEach(function (k) { n[k] = h[k]; });
     n.hp = Math.max(1, Math.round(n.maxhp * h.hp / h.maxhp)); n.mp = Math.round(n.maxmp * h.mp / h.maxmp);
     this.resetHero(n);
@@ -186,7 +238,8 @@ var G = {
   placeHero: function (stats, slot, x, y, face) {
     var h = JSON.parse(JSON.stringify(stats));
     if (!h.cls) h.cls = 'zen';
-    h.slot = slot; h.inp = Input.pl[slot];
+    if (stats.ai || slot < 0) { h.ai = true; h.slot = -1; h.inp = new PlayerInput(); h.brain = {}; }
+    else { h.ai = false; h.slot = slot; h.inp = Input.pl[slot]; }
     h.x = x; h.y = y; h.face = face || 1;
     this.resetHero(h);
     h.hp = h.maxhp; h.mp = h.maxmp;
@@ -194,18 +247,71 @@ var G = {
   },
   placeAll: function (statsList, x, y, face) {
     var self = this;
-    this.heroes = statsList.map(function (st, i) { return self.placeHero(st, st.slot || 0, x + (i ? -70 * (face || 1) : 0), y + (i ? 30 : 0), face); });
-    this.hero = this.heroes[0];
+    var OX = [0, -75, -60, -140], OY = [0, 35, -35, 10];
+    this.heroes = statsList.map(function (st, i) { return self.placeHero(st, st.ai ? -1 : st.slot || 0, x + OX[i % 4] * (face || 1), y + OY[i % 4], face); });
+    this.sortHeroes();
     this.heroes.forEach(function (h) { self.clampFloor(h); });
+    this.syncCompanions();
+  },
+  // players first (P1, P2), then the computer-controlled companions
+  sortHeroes: function () {
+    this.heroes.sort(function (a, b) { return (a.ai ? 9 : a.slot) - (b.ai ? 9 : b.slot); });
+    this.hero = this.heroes[0];
+  },
+  players: function () { return this.heroes.filter(function (h) { return !h.ai; }); },
+  heroOf: function (cls, ai) { for (var i = 0; i < this.heroes.length; i++) if (this.heroes[i].cls === cls && !!this.heroes[i].ai === ai) return this.heroes[i]; return null; },
+  // keeps one computer-controlled companion for every hero that no player has chosen
+  syncCompanions: function () {
+    if (!this.level) return;
+    var self = this, taken = {}, have = {}, lvl = 1;
+    this.players().forEach(function (p) { taken[p.cls] = true; lvl = Math.max(lvl, p.lvl); });
+    for (var i = this.heroes.length - 1; i >= 0; i--) {
+      var h = this.heroes[i];
+      if (!h.ai) continue;
+      if (!this.companions || taken[h.cls] || have[h.cls]) { this.bench[h.cls] = this.stats(h); this.heroes.splice(i, 1); }
+      else have[h.cls] = true;
+    }
+    if (this.companions) CLASS_ORDER.forEach(function (c) {
+      if (taken[c] || have[c]) return;
+      var st = self.bench[c] || self.newHero(c, Math.max(1, lvl - 1));
+      while (st.lvl < lvl - 1) self.levelUp(st);
+      st.ai = true; delete self.bench[c];
+      var lead = self.heroes[0];
+      var h = self.placeHero(st, -1, lead ? lead.x - 90 * lead.face : W / 2, lead ? lead.y + rand(-30, 30) : 560, lead ? lead.face : 1);
+      self.clampFloor(h); self.heroes.push(h);
+      self.addFx('star', h.x, h.y - 60, 0.8, 0.5);
+    });
+    this.sortHeroes();
+  },
+  stats: function (h) { var o = {}; STAT_KEYS.forEach(function (k) { o[k] = h[k]; }); o.hp = h.hp; o.mp = h.mp; return o; },
+  // a player picks another hero: they take over that hero if a companion is playing it (their old hero becomes the companion)
+  playAs: function (h, cls) {
+    if (!h || h.cls === cls) return h;
+    var a = this.heroOf(cls, true), n;
+    if (a) {
+      a.ai = false; a.slot = h.slot; a.inp = h.inp; a.brain = null;
+      h.ai = true; h.slot = -1; h.inp = new PlayerInput(); h.brain = {};
+      a.queued = h.queued = false;
+      this.addFx('star', a.x, a.y - 60, 1.0, 0.5);
+      this.text(a.x, a.y - 150, 'Now playing ' + CLASSES[cls].name, '#ffe27a', 24, 1.2);
+      n = a;
+    } else n = this.switchClass(h, cls);
+    this.syncCompanions();
+    return n;
   },
   // player 2 drops in (or comes back) next to player 1
   addPlayer: function (slot, stats) {
     if (this.heroFor(slot) || !this.level) return null;
-    var p1 = this.heroes[0];
-    var h = this.placeHero(stats, slot, p1 ? p1.x - 70 * p1.face : W / 2, p1 ? p1.y + 20 : 560, p1 ? p1.face : 1);
-    this.clampFloor(h);
-    this.heroes.push(h);
-    this.heroes.sort(function (a, b) { return a.slot - b.slot; });
+    var p1 = this.heroes[0], h = this.heroOf(stats.cls, true);
+    if (h) {        // the companion playing this hero hands it to the new player
+      h.ai = false; h.slot = slot; h.inp = Input.pl[slot]; h.brain = null;
+    } else {
+      h = this.placeHero(stats, slot, p1 ? p1.x - 70 * p1.face : W / 2, p1 ? p1.y + 20 : 560, p1 ? p1.face : 1);
+      this.clampFloor(h);
+      this.heroes.push(h);
+    }
+    this.sortHeroes();
+    this.syncCompanions();
     this.addFx('star', h.x, h.y - 60, 1.0, 0.6);
     this.text(h.x, h.y - 150, 'Player ' + (slot + 1) + ' joined!', '#ffe27a', 26, 1.4);
     return h;
@@ -213,11 +319,18 @@ var G = {
   removePlayer: function (slot) {
     var h = this.heroFor(slot);
     if (!h || this.heroes.length < 2) return null;
+    var others = this.players().filter(function (p) { return p !== h && p.cls === h.cls; });
+    if (this.companions && !others.length && !this.heroOf(h.cls, true)) {
+      h.ai = true; h.slot = -1; h.inp = new PlayerInput(); h.brain = {};   // their hero carries on as a companion
+      this.sortHeroes();
+      return h;
+    }
     this.heroes.splice(this.heroes.indexOf(h), 1);
-    this.hero = this.heroes[0];
+    this.sortHeroes();
+    this.syncCompanions();     // their hero carries on as a companion
     return h;
   },
-  heroFor: function (slot) { for (var i = 0; i < this.heroes.length; i++) if (this.heroes[i].slot === slot) return this.heroes[i]; return null; },
+  heroFor: function (slot) { for (var i = 0; i < this.heroes.length; i++) if (!this.heroes[i].ai && this.heroes[i].slot === slot) return this.heroes[i]; return null; },
   alive: function () { return this.heroes.filter(function (h) { return h.state !== 'dead'; }); },
   nearestHero: function (x, y) {
     var best = null, bd = 1e9;
@@ -296,7 +409,9 @@ var G = {
     var y = rand(f.top + 20, f.bot - 10);
     if (d.boss) { side = this.heroes[0].x < W / 2 ? 1 : -1; y = (f.top + f.bot) / 2; }
     var xr = this.floorX(y);
-    var hp = Math.round(d.hp * (this.heroes.length > 1 ? (d.boss ? 1.7 : 1.4) : 1));   // tougher with two players
+    // tougher with a bigger party (companions count a little less than players)
+    var n = this.players().length + (this.heroes.length - this.players().length) * 0.75;
+    var hp = Math.round(d.hp * (1 + (n - 1) * (d.boss ? 0.5 : 0.32)));
     var e = {
       type: type, d: d, hp: hp, maxhp: hp,
       x: side < 0 ? xr[0] - 60 : xr[1] + 60, y: y, face: -side,
@@ -310,12 +425,13 @@ var G = {
   // ------------------------------------------------------------ hero
   // updates this.hero (the caller sets it); its player's controls are h.inp
   updateHero: function (dt) {
-    var h = this.hero, P = h.inp, lyra = h.cls === 'lyra';
+    var h = this.hero, P = h.inp, C = CLASSES[h.cls], melee = !!C.melee;
+    if (h.ai) AI.think(h, dt);      // companions: the AI fills in their controls
     h.t += dt; h.anim += dt;
     h.px = h.x; h.py = h.y;
     h.inv = Math.max(0, h.inv - dt);
     h.cd1 = Math.max(0, h.cd1 - dt); h.cd2 = Math.max(0, h.cd2 - dt); h.potCd = Math.max(0, h.potCd - dt);
-    if (h.state !== 'dead') h.mp = Math.min(h.maxmp, h.mp + (lyra ? 6 : 4) * dt);
+    if (h.state !== 'dead') h.mp = Math.min(h.maxmp, h.mp + C.regen * dt);
 
     var free = h.state === 'idle' || h.state === 'walk';
     if (h.state === 'dead') {
@@ -371,11 +487,12 @@ var G = {
       if (P.pressed('atk') && h.t > dur * 0.3) h.queued = true;
       if (P.pressed('sk1')) h.queuedSkill = 'sk1';
       if (P.pressed('sk2')) h.queuedSkill = 'sk2';
-      if (!lyra && h.t < dur * 0.5) h.x += h.face * 120 * dt;
+      if (melee && h.t < dur * 0.5) h.x += h.face * 120 * dt;
       if (!h.hitDone && h.t >= dur * 0.4) {
         h.hitDone = true;
         var mult = [1, 1.1, 1.6][h.combo];
-        if (lyra) this.lyraBolt(h, h.combo);
+        if (h.cls === 'lyra') this.lyraBolt(h, h.combo);
+        else if (h.cls === 'aelric') this.aelricArrow(h, h.combo);
         else { this.meleeHit(h, 120 + (h.combo === 2 ? 30 : 0), 45, mult, h.combo === 2 ? 260 : 120); Sfx.play('swing'); }
       }
       if (h.t >= dur) {
@@ -386,11 +503,16 @@ var G = {
     } else if (h.state === 'sk1') {
       if (!h.hitDone && h.t > 0.12) {
         h.hitDone = true;
-        if (lyra) {
+        if (h.cls === 'lyra') {
           // Arcane Vortex: appears ahead of Lyra, pulls foes in and hits them over and over
           this.shots.push({ kind: 'vortex', x: h.x + h.face * 230, y: h.y, vx: h.face * 60, life: 1.5, team: 'hero', owner: h,
             dmg: this.skillMult('sk1', h), hit: [], tick: 0, scale: 1.0, area: true });
           Sfx.play('fire');
+        } else if (h.cls === 'aelric') {
+          // Gale Arrow: a whirling arrow of wind and leaves that pierces the whole line
+          this.shots.push({ kind: 'gale', x: h.x + h.face * 60, y: h.y, vx: h.face * 1050, life: 0.75, team: 'hero', owner: h,
+            dmg: this.skillMult('sk1', h), hit: [], scale: 0.62, pierce: true, trail: 0 });
+          Sfx.play('slash');
         } else {
           this.shots.push({ kind: 'crescent', x: h.x + h.face * 60, y: h.y, vx: h.face * 950, life: 0.8, team: 'hero', owner: h,
             dmg: this.skillMult('sk1', h), hit: [], scale: 0.9 });
@@ -401,7 +523,7 @@ var G = {
     } else if (h.state === 'sk2') {
       if (!h.hitDone && h.t > 0.28) {
         h.hitDone = true;
-        if (lyra) this.crystalStorm(h); else this.flameBurst(h);
+        if (h.cls === 'lyra') this.crystalStorm(h); else if (h.cls === 'aelric') this.arrowRain(h); else this.flameBurst(h);
       }
       if (h.t > 0.65) { h.state = 'idle'; h.anim = 0; }
     } else if (h.state === 'hurt') {
@@ -448,6 +570,24 @@ var G = {
       this.shots.push({ kind: 'orb', x: h.x + h.face * 60, y: h.y, vx: h.face * 900, life: 0.7, team: 'hero', owner: h, dmg: 0.95, hit: [], scale: 0.32 });
       Sfx.play('swing');
     }
+  },
+  // Aelric's bow: quick arrows; the third hit of the combo is a glowing charged arrow that pierces
+  aelricArrow: function (h, combo) {
+    if (combo === 2) {
+      this.shots.push({ kind: 'charged', x: h.x + h.face * 70, y: h.y, vx: h.face * 1150, life: 0.6, team: 'hero', owner: h, dmg: 1.6, hit: [], scale: 0.75, pierce: true });
+      Sfx.play('slash');
+    } else {
+      this.shots.push({ kind: 'harrow', x: h.x + h.face * 55, y: h.y, vx: h.face * 1250, life: 0.55, team: 'hero', owner: h, dmg: 0.9, hit: [], scale: 1 });
+      Sfx.play('swing');
+    }
+  },
+  // Arrow Rain: a target circle ahead; arrows fall on it for a second and a half
+  arrowRain: function (h) {
+    var f = this.level.floor, x = h.x + h.face * 250;
+    if (!this.level.town) { var xr = this.floorX(h.y); x = clamp(x, xr[0] + 60, xr[1] - 60); }
+    this.shots.push({ kind: 'rain', x: x, y: h.y, vx: 0, life: 1.7, max: 1.7, team: 'hero', owner: h,
+      dmg: this.skillMult('sk2', h), hit: [], tick: 0.35, area: true, rain: true, R: 175 });
+    Sfx.play('select');
   },
   crystalStorm: function (h) {
     Sfx.play('slash'); this.shake = 0.3;
@@ -554,7 +694,7 @@ var G = {
     for (var i = 0; i < this.heroes.length; i++) {
       var h = this.heroes[i];
       h.exp += n;
-      this.text(h.x, h.y - 150, '+' + n + ' EXP', '#ffe27a', 20);
+      if (!h.ai) this.text(h.x, h.y - 150, '+' + n + ' EXP', '#ffe27a', 20);
       while (h.exp >= h.next) {
         h.exp -= h.next; this.levelUp(h);
         h.hp = h.maxhp; h.mp = h.maxmp;
@@ -585,8 +725,8 @@ var G = {
     this.text(h.x, h.y - 130, '-' + dmg, '#ff5a5a', 30);
     this.shake = Math.max(this.shake, knockdown ? 0.4 : 0.2);
     Sfx.play('hurt');
-    Net.send({ m: 'buzz', ms: knockdown ? 120 : 50 }, h.slot);
-    if (h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(knockdown ? 120 : 50);
+    if (!h.ai) Net.send({ m: 'buzz', ms: knockdown ? 120 : 50 }, h.slot);
+    if (!h.ai && h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(knockdown ? 120 : 50);
     if (h.hp <= 0) {
       h.hp = 0; h.state = 'dead'; h.t = 0; h.anim = 0; h.reviveT = 0;
       if (this.heroes.length > 1 && this.alive().length) this.text(h.x, h.y - 160, CLASSES[h.cls].name + ' is down!', '#ff9a7a', 26, 1.5);
@@ -598,7 +738,7 @@ var G = {
 
   // ------------------------------------------------------------ enemies
   enemyHeight: function (e) {
-    var anim = e.d.slime || e.d.dragon || e.d.anims ? 'idle' : e.d.img;
+    var anim = e.d.slime || e.d.dragon || e.d.anims || e.d.full ? 'idle' : e.d.img;
     return Assets.size(e.d.sheet, anim).h * e.d.scale * this.depthScale(e.y);
   },
 
@@ -609,6 +749,8 @@ var G = {
     var h = this.hero, d = e.d;
     e.t += dt; e.anim += dt; e.flash = Math.max(0, e.flash - dt);
     if (e.state === 'dead') return;
+    if (e.ox !== undefined && dt > 0) e.mv = lerp(e.mv || 0, (Math.abs(e.x - e.ox) + Math.abs(e.y - e.oy)) / dt, 0.25);   // speed, for walk / run / idle frames
+    e.ox = e.x; e.oy = e.y;
     e.x += e.kx * dt; e.kx *= Math.pow(0.02, dt);
     var dx = h.x - e.x, dy = h.y - e.y, adx = Math.abs(dx);
     var sp = d.spd * this.depthScale(e.y);
@@ -629,27 +771,41 @@ var G = {
       e.cd -= dt;
       if (Math.abs(dx) > 5) e.face = dx > 0 ? 1 : -1;
       var reach = 60 + d.r;
-      if (d.ai === 'ranged') {
+      e.far = adx > 300;
+      if (d.ai === 'ranged' || d.ai === 'beam') {
         // keep distance, line up vertically, shoot
-        var want = adx < 320 ? -1 : adx > 520 ? 1 : 0;
+        var near = d.ai === 'beam' ? 200 : 320, far = d.ai === 'beam' ? 380 : 520;
+        var want = adx < near ? -1 : adx > far ? 1 : 0;
         e.x += Math.sign(dx) * want * sp * dt;
         e.y += clamp(dy, -1, 1) * sp * 0.7 * dt;
-        if (e.cd <= 0 && Math.abs(dy) < 40 && adx < 700) { e.state = 'windup'; e.t = 0; }
+        if (e.cd <= 0 && Math.abs(dy) < 40 && adx < (d.ai === 'beam' ? 430 : 700)) { e.state = 'windup'; e.t = 0; e.shoot = true; }
       } else {
         var tx = h.x - Math.sign(dx || 1) * (reach - 10);
         var mvx = tx - e.x, mvy = dy;
         var len = Math.sqrt(mvx * mvx + mvy * mvy) || 1;
         var hop = d.ai === 'hop' ? (Math.sin(e.anim * 7) > -0.2 ? 1 : 0.15) : 1;
         if (len > 8) { e.x += mvx / len * sp * hop * dt; e.y += mvy / len * sp * 0.7 * hop * dt; }
-        if (e.cd <= 0 && adx < reach + 10 && Math.abs(dy) < 30 + d.r * 0.3) { e.state = 'windup'; e.t = 0; }
+        if (e.cd <= 0 && adx < reach + 10 && Math.abs(dy) < 30 + d.r * 0.3) { e.state = 'windup'; e.t = 0; e.shoot = false; }
+        // hybrids also shoot when the hero keeps away
+        else if (d.ai === 'hybrid' && e.cd <= 0 && adx > 260 && adx < 650 && Math.abs(dy) < 40) { e.state = 'windup'; e.t = 0; e.shoot = true; }
       }
     } else if (e.state === 'windup') {
-      if (e.t > (d.heavy ? 0.7 : 0.45)) { e.state = 'attack'; e.t = 0; e.hitDone = false; }
+      if (e.t > (d.heavy ? 0.7 : d.ai === 'beam' ? 0.65 : 0.45)) { e.state = 'attack'; e.t = 0; e.hitDone = false; }
     } else if (e.state === 'attack') {
-      if (d.ai === 'ranged') {
+      if (d.ai === 'beam') {
+        // a straight beam: everything on its line in front is hit once
+        if (!e.hitDone && e.t > 0.12) {
+          e.hitDone = true; Sfx.play('fire');
+          for (var bi = 0; bi < this.heroes.length; bi++) {
+            this.hero = this.heroes[bi]; var bx = (this.hero.x - e.x) * e.face;
+            if (bx > -10 && bx < 440 && Math.abs(this.hero.y - e.y) < 34) this.hurtHero(d.atk * 1.2, e.x, false, null, 'air');
+          }
+        }
+      } else if (d.ai === 'ranged' || e.shoot) {
         if (!e.hitDone) {
           e.hitDone = true;
-          this.shots.push({ kind: d.shot || 'arrow', x: e.x + e.face * 30, y: e.y, vx: e.face * (d.shot ? 440 : 520), life: 1.8, team: 'enemy', dmg: d.atk, hit: [] });
+          if (d.mshot) this.shots.push({ kind: 'mob', sheet: d.sheet, x: e.x + e.face * 40 * d.scale, y: e.y, vx: e.face * (d.heavy ? 520 : 470), life: 1.8, team: 'enemy', dmg: d.atk * (d.ai === 'hybrid' ? 0.85 : 1), hit: [], element: d.element, lift: d.lift || 0, scale: d.heavy ? 1.0 : 0.85 });
+          else this.shots.push({ kind: d.shot || 'arrow', x: e.x + e.face * 30, y: e.y, vx: e.face * (d.shot ? 440 : 520), life: 1.8, team: 'enemy', dmg: d.atk, hit: [] });
           Sfx.play('swing');
         }
       } else {
@@ -664,7 +820,7 @@ var G = {
           if (d.heavy) { this.shake = 0.3; Sfx.play('boom'); }
         }
       }
-      if (e.t > 0.3) { e.state = 'chase'; e.t = 0; e.cd = rand(1.0, 2.0) * (d.heavy ? 1.5 : 1); }
+      if (e.t > (d.ai === 'beam' ? 0.6 : d.full ? 0.45 : 0.3)) { e.state = 'chase'; e.t = 0; e.cd = rand(1.0, 2.0) * (d.heavy ? 1.5 : 1) * (d.ai === 'beam' ? 1.4 : 1); }
     }
     this.clampFloor(e);
   },
@@ -829,24 +985,31 @@ var G = {
       if (s.team === 'hero') {
         this.hero = hs.indexOf(s.owner) >= 0 ? s.owner : hs[0];   // damage uses the caster's stats
         if (s.area) {
-          // vortex: pull everything nearby to the centre, hit every 0.25 s
+          // vortex: pull everything nearby to the centre, hit every 0.25 s; arrow rain: hit everything in the circle
           s.vx *= Math.pow(0.2, dt); s.tick -= dt;
           var hitNow = s.tick <= 0; if (hitNow) s.tick = 0.25;
+          if (s.rain && hitNow && s.life > 0.2) {
+            for (var ra = 0; ra < 4; ra++) this.fx.push({ sheet: 'aelric_fx', anim: 'sprout', x: s.x + rand(-s.R, s.R) * 0.8, y: s.y + rand(-40, 40), life: 0.35, max: 0.35, scale: rand(0.35, 0.5) });
+            Sfx.play('hit');
+          }
           for (var v = 0; v < this.enemies.length; v++) {
             var ev = this.enemies[v]; if (ev.state === 'dead' || ev.state === 'enter') continue;
             var vx = s.x - ev.x, vy = s.y - ev.y, vd = Math.sqrt(vx * vx + vy * vy * 4);
-            if (vd < 230 + ev.d.r) {
-              if (!ev.d.boss && !ev.d.heavy && vd > 20) { ev.x += vx / vd * 260 * dt; ev.y += vy / vd * 120 * dt; }
-              if (hitNow) this.damageEnemy(ev, s.dmg, vx < 0 ? 1 : -1, 0, true);
+            if (vd < (s.rain ? s.R : 230) + ev.d.r) {
+              if (!s.rain && !ev.d.boss && !ev.d.heavy && vd > 20) { ev.x += vx / vd * 260 * dt; ev.y += vy / vd * 120 * dt; }
+              if (hitNow && (!s.rain || s.life > 0.2)) this.damageEnemy(ev, s.dmg, vx < 0 ? 1 : -1, s.rain ? 40 : 0, true);
             }
           }
         } else {
+          if (s.kind === 'gale' && (s.trail -= dt) <= 0) { s.trail = 0.05; this.fx.push({ sheet: 'aelric_fx', anim: 'leaves', x: s.x, y: s.y - 30, vx: -s.vx * 0.1, vy: rand(-30, 30), life: 0.3, max: 0.3, scale: 0.35 }); }
           for (var j = 0; j < this.enemies.length; j++) {
             var e = this.enemies[j];
             if (e.state === 'dead' || e.state === 'enter' || s.hit.indexOf(e) >= 0) continue;
             if (Math.abs(e.x - s.x) < 50 + e.d.r * 0.6 && Math.abs(e.y - s.y) < 50 + e.d.r * 0.3) {
-              s.hit.push(e); this.damageEnemy(e, s.dmg, s.vx > 0 ? 1 : -1, s.kind === 'orb' ? 90 : 200, s.kind !== 'orb');
+              var single = s.kind === 'orb' || s.kind === 'harrow';
+              s.hit.push(e); this.damageEnemy(e, s.dmg, s.vx > 0 ? 1 : -1, single ? 90 : 200, !single);
               if (s.kind === 'orb') { s.life = 0; this.fx.push({ sheet: 'lyra_fx', anim: 'burst', x: s.x, y: s.y - 50, life: 0.25, max: 0.25, scale: 0.4 }); break; }
+              if (s.kind === 'harrow') { s.life = 0; this.fx.push({ sheet: 'aelric_fx', anim: 'burst', x: s.x, y: s.y - 30, life: 0.22, max: 0.22, scale: 0.3 }); break; }
             }
           }
         }
@@ -858,7 +1021,13 @@ var G = {
           }
         }
       }
-      if (s.life <= 0 || s.x < -100 || s.x > W + 100) this.shots.splice(i, 1);
+      if (s.life <= 0 || s.x < -100 || s.x > W + 100) {
+        if (s.kind === 'mob' && Assets.sheets[s.sheet] && Assets.sheets[s.sheet].anims.impact) {     // the monster's own impact art
+          var nf = Assets.frames(s.sheet, 'impact');
+          this.fx.push({ sheet: s.sheet, anim: 'impact', x: s.x, y: s.y - 20 - (s.lift || 0), life: 0.12 * nf + 0.1, max: 0.12 * nf + 0.1, scale: 0.7, frames: nf, flip: s.vx < 0 });
+        }
+        this.shots.splice(i, 1);
+      }
     }
     // telegraph marks (meteors and ice spikes land when their mark runs out)
     for (var m = this.marks.length - 1; m >= 0; m--) {
@@ -963,11 +1132,12 @@ var G = {
       ctx.beginPath(); ctx.ellipse(k.x, k.y, k.rx * p, k.ry * p, 0, 0, Math.PI * 2); ctx.fill();
     }
     // potions on the ground
-    var pot = Assets.images.ctl_pot;
+    var pot = Assets.images.potion;
     for (var q = 0; q < this.drops.length; q++) {
       var dr = this.drops[q], bob = Math.sin(dr.t * 5) * 5;
       if (dr.t > 11 && Math.floor(dr.t * 8) % 2) continue;
-      this.circleImg(ctx, pot, dr.x, dr.y - 24 + bob, 22);
+      this.shadow(ctx, dr.x, dr.y, 18);
+      if (pot) ctx.drawImage(pot, dr.x - 20, dr.y - 52 + bob, 40, 50);
     }
 
     // depth-sorted actors
@@ -992,6 +1162,34 @@ var G = {
         Assets.draw(ctx, 'lyra_fx', 'vortex', 0, 0, 60, false, 1.4, Math.min(1, sh.life * 2)); ctx.restore();
       }
       else if (sh.kind === 'gust') Assets.draw(ctx, 'wind', 'gust', 0, sh.x, sh.y - 20, sh.vx > 0, 0.8, fade);
+      else if (sh.kind === 'mob') {
+        var nf = Assets.frames(sh.sheet, 'shot');
+        Assets.draw(ctx, sh.sheet, 'shot', Math.floor(this.time * 10) % nf, sh.x, sh.y - 28 - sh.lift, sh.vx < 0, sh.scale, fade);
+      }
+      else if (sh.kind === 'charged') Assets.draw(ctx, 'aelric_fx', 'charged', 0, sh.x, sh.y - 48, sh.vx < 0, sh.scale, fade);
+      else if (sh.kind === 'gale') {
+        Assets.draw(ctx, 'aelric_fx', 'crescent', 0, sh.x, sh.y - 10, sh.vx < 0, sh.scale, fade);
+        Assets.draw(ctx, 'aelric_fx', 'charged', 0, sh.x + Math.sign(sh.vx) * 20, sh.y - 48, sh.vx < 0, 0.8, fade);
+      }
+      else if (sh.kind === 'rain') {
+        var p0 = 1 - sh.life / sh.max;
+        ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale(1, 0.36); ctx.rotate(this.time * 1.5);
+        Assets.draw(ctx, 'aelric_fx', 'target', 0, 0, 75, false, 1.25, Math.min(1, sh.life * 3, p0 * 8)); ctx.restore();
+        if (sh.life > 0.2 && p0 > 0.15) {        // falling arrows
+          ctx.strokeStyle = '#e9f7c8'; ctx.lineWidth = 3;
+          for (var ar = 0; ar < 7; ar++) {
+            var ax = sh.x + Math.sin(ar * 7.3 + sh.max) * sh.R * 0.85, k2 = ((this.time * 2.6 + ar * 0.37) % 1), ay = sh.y - 380 + k2 * 380 + Math.cos(ar * 3.1) * 30;
+            ctx.beginPath(); ctx.moveTo(ax - 8, ay - 46); ctx.lineTo(ax, ay); ctx.stroke();
+            ctx.fillStyle = '#b7e36a'; ctx.beginPath(); ctx.moveTo(ax + 1, ay + 6); ctx.lineTo(ax - 5, ay - 6); ctx.lineTo(ax + 5, ay - 4); ctx.fill();
+          }
+        }
+      }
+      else if (sh.kind === 'harrow') {    // Aelric's arrow: shaft, steel head, green fletching
+        var dir = Math.sign(sh.vx), ay2 = sh.y - 52;
+        ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sh.x - dir * 46, ay2); ctx.lineTo(sh.x, ay2); ctx.stroke();
+        ctx.fillStyle = '#dfe6ea'; ctx.beginPath(); ctx.moveTo(sh.x + dir * 14, ay2); ctx.lineTo(sh.x - dir * 2, ay2 - 7); ctx.lineTo(sh.x - dir * 2, ay2 + 7); ctx.fill();
+        ctx.fillStyle = '#7dc142'; ctx.beginPath(); ctx.moveTo(sh.x - dir * 34, ay2); ctx.lineTo(sh.x - dir * 50, ay2 - 8); ctx.lineTo(sh.x - dir * 44, ay2); ctx.lineTo(sh.x - dir * 50, ay2 + 8); ctx.fill();
+      }
       else if (sh.kind === 'shard') Assets.draw(ctx, 'frostgolem', 'shard', 0, sh.x, sh.y - 40, sh.vx < 0, 0.8, fade);
       else { // arrow
         ctx.strokeStyle = '#f3e6c8'; ctx.lineWidth = 4; ctx.beginPath();
@@ -1001,8 +1199,8 @@ var G = {
     }
     // effects
     for (var f = 0; f < this.fx.length; f++) {
-      var x = this.fx[f];
-      Assets.draw(ctx, x.sheet, x.anim, 0, x.x, x.y, x.flip, x.scale, Math.min(1, x.life / x.max * 1.5));
+      var x = this.fx[f], fi = x.frames ? Math.min(x.frames - 1, Math.floor((1 - x.life / x.max) * x.frames)) : 0;
+      Assets.draw(ctx, x.sheet, x.anim, fi, x.x, x.y, x.flip, x.scale, x.frames ? Math.min(1, x.life / x.max * 4) : Math.min(1, x.life / x.max * 1.5));
     }
     // floating text
     ctx.textAlign = 'center';
@@ -1025,27 +1223,25 @@ var G = {
   },
 
   drawHero: function (ctx, h) {
-    var s = this.depthScale(h.y), anim = 'idle', idx = 0, ly = h.cls === 'lyra', sheet = CLASSES[h.cls].sheet;
-    if (this.heroes.length > 1 && h.state !== 'dead') {       // player marker
-      ctx.fillStyle = h.slot === 0 ? 'rgba(255,210,80,0.9)' : 'rgba(120,200,255,0.9)';
-      ctx.beginPath(); ctx.ellipse(h.x, h.y + 2, 44 * s, 12 * s, 0, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = ctx.fillStyle; ctx.stroke();
+    var s = this.depthScale(h.y), anim = 'idle', idx = 0, C = CLASSES[h.cls], L = C.look, sheet = C.sheet;
+    if (this.heroes.length > 1 && h.state !== 'dead') {       // player marker: gold P1, blue P2, green companions
+      ctx.strokeStyle = h.ai ? 'rgba(140,220,120,0.75)' : h.slot === 0 ? 'rgba(255,210,80,0.9)' : 'rgba(120,200,255,0.9)';
+      ctx.beginPath(); ctx.ellipse(h.x, h.y + 2, 44 * s, 12 * s, 0, 0, Math.PI * 2); ctx.lineWidth = h.ai ? 2 : 3; ctx.stroke();
     }
     if (h.inv > 0 && h.state !== 'hurt' && h.state !== 'dead' && Math.floor(h.inv * 14) % 2) return;
     switch (h.state) {
       case 'idle': anim = 'idle'; idx = Math.floor(h.anim * 6) % 5; break;
       case 'walk':
         anim = h.run ? 'run' : 'walk';
-        idx = Math.floor(h.anim * (h.run ? 12 : 10)) % (h.run ? 5 : ly ? 7 : 6); break;
+        idx = Math.floor(h.anim * (h.run ? 12 : 10)) % (h.run ? 5 : L.walk); break;
       case 'attack':
         var dur = h.combo === 2 ? 0.38 : 0.28, k = Math.min(1, h.t / dur);
-        anim = 'attack';
-        idx = ly ? [[1, 2], [3, 4], [4, 5]][h.combo][k < 0.45 ? 0 : 1] : h.combo * 2 + (k < 0.45 ? 0 : 1); break;
-      case 'sk1': anim = 'attack'; idx = ly ? (h.t < 0.12 ? 3 : 4) : (h.t < 0.12 ? 2 : 3); break;
-      case 'sk2': anim = 'skill'; idx = h.t < 0.28 ? 0 : (ly && h.t > 0.45 ? 2 : 1); break;
+        anim = 'attack'; idx = L.attack[h.combo][k < 0.45 ? 0 : 1]; break;
+      case 'sk1': anim = 'attack'; idx = L.sk1[h.t < 0.12 ? 0 : 1]; break;
+      case 'sk2': anim = 'skill'; idx = L.skill[h.t < 0.28 ? 0 : h.t > 0.45 ? 2 : 1]; break;
       case 'hurt':
-        anim = 'hurt';
-        idx = ly ? (h.down ? (h.t < 0.3 ? 1 : 2) : (h.t < 0.15 ? 0 : 1)) : (h.down ? (h.t < 0.3 ? 2 : 3) : (h.t < 0.15 ? 0 : 1)); break;
-      case 'dead': anim = 'death'; idx = Math.min(ly ? 3 : 2, Math.floor(h.t * 3)); break;
+        anim = 'hurt'; idx = h.down ? L.down[h.t < 0.3 ? 0 : 1] : L.hurt[h.t < 0.15 ? 0 : 1]; break;
+      case 'dead': anim = 'death'; idx = L.death[Math.min(L.death.length - 1, Math.floor(h.t * 3))]; break;
       case 'jump': anim = 'jump'; idx = Math.min(5, Math.floor(h.t / 0.6 * 6)); break;
       case 'dash': anim = 'run'; idx = 2; break;
     }
@@ -1075,6 +1271,27 @@ var G = {
       else if (e.state === 'chase') { anim = 'jump'; idx = Math.floor(e.anim * 7) % 5; }
       flip = e.face < 0;  // slime art faces right-ish
       Assets.draw(ctx, d.sheet, anim, idx, e.x, y, flip, s, alpha);
+    } else if (d.full) {
+      // fully animated monsters: every row of their sheet is used
+      var A = d.sheet, an2 = 'idle', f2 = Math.floor(e.anim * 8), lift = d.lift ? d.lift + Math.sin(e.anim * 4) * 6 : 0;
+      if (e.state === 'dead') {
+        an2 = 'defeat'; var nd = Assets.frames(A, 'defeat');
+        f2 = Math.min(nd - 1, Math.floor(e.t / 0.8 * nd * 1.15)); alpha = Math.min(1, alpha * 3); lift *= Math.max(0, 1 - e.t * 3);
+      } else if (e.state === 'hurt') { an2 = 'hurt'; f2 = Math.floor(e.t / 0.3 * Assets.frames(A, 'hurt')); }
+      else if (e.state === 'windup') { an2 = 'attack'; f2 = 0; }
+      else if (e.state === 'attack') {
+        var na = Assets.frames(A, 'attack'), dur2 = d.ai === 'beam' ? 0.6 : 0.45;
+        an2 = 'attack'; f2 = Math.min(na - 1, 1 + Math.floor(e.t / dur2 * (na - 1)));
+      } else if ((e.mv || 0) > 25 || e.state === 'enter') {
+        an2 = (e.far || e.state === 'enter') && d.spd >= 80 ? 'run' : 'walk'; f2 = Math.floor(e.anim * (an2 === 'run' ? 11 : 8));
+      }
+      f2 = f2 % Assets.frames(A, an2);
+      this.shadow(ctx, e.x, e.y, d.r * this.depthScale(e.y) * (lift ? 0.7 : 0.9));
+      Assets.draw(ctx, A, an2, f2, e.x, y - lift, e.face !== d.face, s, alpha);
+      if (d.ai === 'beam' && e.state === 'attack' && e.t < 0.45) {   // the beam itself
+        var bsz = Assets.size(A, 'beam');
+        Assets.draw(ctx, A, 'beam', 0, e.x + e.face * (bsz.w * 0.5 - 30) * s, y - lift + 6 * s, e.face !== d.face, s * 1.15, Math.min(1, (0.45 - e.t) * 6));
+      }
     } else if (d.anims) {
       // animated monsters (Frostfall): idle / walk / attack / hurt / defeat frames
       var an = 'walk', fi = Math.floor(e.anim * 8);
@@ -1143,10 +1360,11 @@ var G = {
   },
 
   drawHud: function (ctx) {
-    var two = this.heroes.length > 1, self = this;
+    var n = this.heroes.length, two = n > 1, self = this, humans = this.players().length;
+    var sc = [1, 1, 0.85, 0.66, 0.52][Math.min(4, n)], step = [0, 0, 410, 318, 252][Math.min(4, n)];
     this.heroes.forEach(function (hh, i) {
       ctx.save();
-      if (two) { ctx.translate(i * 410, 0); ctx.scale(0.85, 0.85); }
+      if (two) { ctx.translate(i * step, 0); ctx.scale(sc, sc); }
       self.heroPanel(ctx, hh, two);
       ctx.restore();
     });
@@ -1154,19 +1372,23 @@ var G = {
     // area + wave (top right)
     ctx.textAlign = 'right'; ctx.font = 'bold 26px Georgia, serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,15,5,0.85)';
     var waveTxt = this.level.town ? Town.objective() : this.wave >= 0 ? 'Wave ' + Math.min(this.wave + 1, this.level.waves.length) + ' / ' + this.level.waves.length : '';
-    ctx.strokeText(this.level.name, W - 30, 50); ctx.fillStyle = '#fff3d6'; ctx.fillText(this.level.name, W - 30, 50);
-    ctx.font = '20px Georgia, serif'; ctx.strokeText(waveTxt, W - 30, 78); ctx.fillText(waveTxt, W - 30, 78);
+    // with three or more panels the area text moves below them when it would run into the last one
+    var tw = ctx.measureText(this.level.name).width; ctx.font = '20px Georgia, serif'; tw = Math.max(tw, ctx.measureText(waveTxt).width);
+    var panelEnd = two ? (n - 1) * step + 475 * sc : 475, ty = panelEnd + 16 > W - 30 - tw ? Math.round(140 * sc) : 0;
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.strokeText(this.level.name, W - 30, 50 + ty); ctx.fillStyle = '#fff3d6'; ctx.fillText(this.level.name, W - 30, 50 + ty);
+    ctx.font = '20px Georgia, serif'; ctx.strokeText(waveTxt, W - 30, 78 + ty); ctx.fillText(waveTxt, W - 30, 78 + ty);
     // phone link indicator
     var on = Net.isConnected();
     ctx.font = '16px Georgia, serif';
     var pt = on ? '● ' + Net.count() + ' phone' + (Net.count() > 1 ? 's' : '') + ' connected' + (Net.count() < 2 ? ' – a 2nd player can join' : '') : '● No phone – press Menu for the QR code';
-    if (!(TouchPad.on && !on)) { ctx.strokeText(pt, W - 30, 104); ctx.fillStyle = on ? '#7dff9a' : '#ffb36b'; ctx.fillText(pt, W - 30, 104); }
+    if (!(TouchPad.on && !on)) { ctx.strokeText(pt, W - 30, 104 + ty); ctx.fillStyle = on ? '#7dff9a' : '#ffb36b'; ctx.fillText(pt, W - 30, 104 + ty); }
 
     // skills + potions (bottom right), like the phone layout
-    if (!Dialog.active && !TouchPad.on && !two) {   // hidden under the conversation box, when touch buttons show the same, and with 2 players
-      var SK = heroSkills(h), ly = h.cls === 'lyra';
-      this.skillIcon(ctx, Assets.images[ly ? 'lsk0' : 'ctl_sk1'], W - 230, H - 62, h.cd1 / SK.sk1.cd, h.mp < SK.sk1.mp, SK.sk1.mp);
-      this.skillIcon(ctx, Assets.images[ly ? 'lsk1' : 'ctl_sk2'], W - 140, H - 62, h.cd2 / SK.sk2.cd, h.mp < SK.sk2.mp, SK.sk2.mp);
+    if (!Dialog.active && !TouchPad.on && humans < 2) {   // hidden under the conversation box, when touch buttons show the same, and with 2 players
+      var SK = heroSkills(h), hud = CLASSES[h.cls].hud;
+      this.skillIcon(ctx, Assets.images[hud[0]], W - 230, H - 62, h.cd1 / SK.sk1.cd, h.mp < SK.sk1.mp, SK.sk1.mp);
+      this.skillIcon(ctx, Assets.images[hud[1]], W - 140, H - 62, h.cd2 / SK.sk2.cd, h.mp < SK.sk2.mp, SK.sk2.mp);
       this.skillIcon(ctx, Assets.images.ctl_pot, W - 320, H - 62, h.potCd, h.potions === 0, null);
       ctx.font = 'bold 22px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
       ctx.strokeText('x' + h.potions, W - 296, H - 30); ctx.fillText('x' + h.potions, W - 296, H - 30);
@@ -1198,16 +1420,15 @@ var G = {
   heroPanel: function (ctx, h, two) {
     var C = CLASSES[h.cls];
     ctx.fillStyle = 'rgba(60,40,20,0.78)'; this.round(ctx, 70, 22, 400, 112, 18); ctx.fill();
-    ctx.strokeStyle = two ? (h.slot === 0 ? '#f3c64a' : '#78c8ff') : '#c9a66b'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = two ? (h.ai ? '#8fd48a' : h.slot === 0 ? '#f3c64a' : '#78c8ff') : '#c9a66b'; ctx.lineWidth = 3; ctx.stroke();
     // portrait (changes with the hero's condition)
-    var face = h.state === 'hurt' || h.state === 'dead' ? 1 : h.hp < h.maxhp * 0.3 ? 2 : 0;
-    if (h.cls === 'lyra') face = h.state === 'hurt' || h.state === 'dead' ? 3 : h.hp < h.maxhp * 0.3 ? 2 : 0;
+    var L = C.look, face = L.face[h.state === 'hurt' || h.state === 'dead' ? 1 : h.hp < h.maxhp * 0.3 ? 2 : 0];
     ctx.save(); ctx.beginPath(); ctx.arc(80, 78, 62, 0, Math.PI * 2); ctx.fillStyle = '#3a2a18'; ctx.fill();
-    ctx.clip(); Assets.draw(ctx, C.portraits, 'face', face, 80, h.cls === 'lyra' ? 146 : 150, false, h.cls === 'lyra' ? 1.0 : 0.95); ctx.restore();
+    ctx.clip(); Assets.draw(ctx, C.portraits, 'face', face, 80, L.faceY, false, L.faceS); ctx.restore();
     ctx.beginPath(); ctx.arc(80, 78, 62, 0, Math.PI * 2); ctx.strokeStyle = '#c9a66b'; ctx.lineWidth = 5; ctx.stroke();
     ctx.font = 'bold 30px Georgia, serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff3d6';
     ctx.fillText('Lv. ' + h.lvl, 160, 56);
-    ctx.font = '18px Georgia, serif'; ctx.fillStyle = '#e8d3a8'; ctx.fillText(C.name + (two ? '  · P' + (h.slot + 1) : ''), 260, 54);
+    ctx.font = '18px Georgia, serif'; ctx.fillStyle = '#e8d3a8'; ctx.fillText(C.name + (two ? (h.ai ? '  · CPU' : '  · P' + (h.slot + 1)) : ''), 260, 54);
     this.bar(ctx, 200, 68, 255, 26, h.hp / h.maxhp, '#e0413c', 'HP', Math.ceil(h.hp) + ' / ' + h.maxhp);
     this.bar(ctx, 200, 100, 255, 22, h.mp / h.maxmp, '#3b82e0', 'MP', Math.floor(h.mp) + ' / ' + h.maxmp);
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(150, 128, 300, 5);

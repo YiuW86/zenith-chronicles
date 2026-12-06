@@ -32,10 +32,10 @@ var Assets = {
   },
 
   loadCore: function () {
-    var ui = ['ctl_sk1', 'ctl_sk2', 'ctl_pot'];
-    var jobs = ['hero', 'fx', 'portraits', 'lyra', 'lyra_portraits', 'lyra_fx'].map(this.sheet, this);
+    var ui = ['ctl_sk1', 'ctl_sk2', 'ctl_pot', 'potion'];
+    var jobs = ['hero', 'fx', 'portraits', 'lyra', 'lyra_portraits', 'lyra_fx', 'aelric', 'aelric_portraits', 'aelric_fx'].map(this.sheet, this);
     for (var i = 0; i < ui.length; i++) jobs.push(this.image(ui[i], 'assets/ui/' + ui[i] + '.png'));
-    jobs.push(this.image('lsk0', 'assets/ui/cs/lsk0.png'), this.image('lsk1', 'assets/ui/cs/lsk1.png'));
+    ['lsk0', 'lsk1', 'ask0', 'ask1'].forEach(function (k) { jobs.push(this.image(k, 'assets/ui/cs/' + k + '.png')); }, this);
     return Promise.all(jobs);
   },
 

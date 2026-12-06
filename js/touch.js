@@ -50,10 +50,11 @@ var TouchPad = {
         var onBtn = this.btnAt(t.clientX, t.clientY);
         // title / cleared / game-over screens: a tap anywhere confirms
         if (!onBtn && /^(title|over|clear|ending)$/.test(window.zcScreen || '')) { this.latch |= 1; continue; }
-        if (!onBtn && window.zcScreen === 'select') {      // tap a hero card to choose and confirm
-          var card = null, under = document.elementsFromPoint ? document.elementsFromPoint(t.clientX, t.clientY) : [];
-          for (var u = 0; u < under.length && !card; u++) if (/^sel-(zen|lyra)$/.test(under[u].id)) card = under[u];
-          if (card) { Input.onPick(0, card.id.replace('sel-', '')); this.latch |= 1; continue; }
+        if (!onBtn && /^(select|pause)$/.test(window.zcScreen || '')) {   // hero cards, ◀ ▶ arrows, "Play as" (anything with data-tap)
+          var hit = null, under = document.elementsFromPoint ? document.elementsFromPoint(t.clientX, t.clientY) : [];
+          for (var u = 0; u < under.length && !hit; u++) if (under[u].getAttribute && under[u].getAttribute('data-tap')) hit = under[u];
+          if (!hit) for (u = 0; u < under.length && !hit; u++) { var pe = under[u].parentNode; if (pe && pe.getAttribute && pe.getAttribute('data-tap')) hit = pe; }
+          if (hit && window.zcTap) { window.zcTap(hit.getAttribute('data-tap')); continue; }
         }
         if (this.stickId === null && t.clientX < window.innerWidth * 0.4 && t.clientY > window.innerHeight * 0.25) {
           this.stickId = t.identifier;

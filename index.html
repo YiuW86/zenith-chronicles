@@ -28,25 +28,14 @@
     <p class="press blink" id="press-start">Press ⚔ Attack (or OK on the remote) to start</p>
   </section>
 
-  <!-- Hero select: each player picks Zen or Lyra (the same hero twice is fine) -->
+  <!-- Hero select: each player picks a hero (the same hero twice is fine); heroes nobody picks join as companions -->
   <section id="select" class="screen">
     <img class="title-bg" src="assets/bg/title.jpg" alt="">
     <h2 class="sel-title">Choose your hero</h2>
-    <div class="sel-cards">
-      <div class="sel-card" id="sel-zen">
-        <img src="assets/ui/zen.jpg" alt="Zen">
-        <div class="tags"></div>
-        <h3>Zen <small>Knight</small></h3>
-        <p>Sword knight. Three-hit combos up close, an ice wave and a ring of fire.</p>
-      </div>
-      <div class="sel-card" id="sel-lyra">
-        <img src="assets/ui/lyra.jpg" alt="Lyra">
-        <div class="tags"></div>
-        <h3>Lyra <small>Arcanist</small></h3>
-        <p>Battle mage. Magic bolts from range, a vortex that pulls foes in and a crystal storm.</p>
-      </div>
-    </div>
-    <p class="sel-help">◀ ▶ choose · ⚔ ready · Menu back</p>
+    <div class="sel-cards" id="sel-cards"></div>
+    <div class="sel-arrow l" data-tap="sel:-1">◀</div>
+    <div class="sel-arrow r" data-tap="sel:1">▶</div>
+    <p class="sel-help">◀ ▶ choose · ⚔ ready · Menu back<br><small id="sel-comp"></small></p>
     <p class="sel-p2" id="sel-p2"></p>
   </section>
 
@@ -72,7 +61,9 @@
     <div class="cs-hero">
       <img class="cs-art" src="assets/ui/cs/zen_full.jpg" alt="Zen">
       <div class="cs-plate">
+        <div class="cs-arrow l" data-tap="cs:-1">◀</div><div class="cs-arrow r" data-tap="cs:1">▶</div>
         <div class="cs-name">Zen</div>
+        <div class="cs-play" id="cs-play" data-tap="cs:play"></div>
         <div class="cs-lvband"><span id="cs-lv">Lv. 1</span></div>
         <div class="cs-exp"><span>EXP</span><i><b id="cs-expbar"></b></i><em id="cs-expnum">0 / 60</em></div>
       </div>
@@ -84,7 +75,7 @@
 
   <section id="over" class="screen dim">
     <div class="center parchment box">
-      <h2>Zen has fallen…</h2>
+      <h2>The party has fallen…</h2>
       <p>Press ⚔ to try this area again<br>Menu to return to the title</p>
     </div>
   </section>
@@ -116,6 +107,7 @@
 <script src="js/touch.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/game.js"></script>
+<script src="js/ai.js"></script>
 <script src="js/dialog.js"></script>
 <script src="js/town.js"></script>
 <script src="js/charscreen.js"></script>

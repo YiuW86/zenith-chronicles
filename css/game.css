@@ -163,24 +163,39 @@ body.touch { touch-action: none; -webkit-user-select: none; user-select: none; }
 body.touch.menu #t-btns .tb:not(#t-atk) { display: none; }
 body.touch #title .pair { display: none; }
 #dlg-portrait.lyra { background-image: url(../assets/ui/cs/lyra_full.jpg); background-size: 260%; background-position: 48% 16%; }
+#dlg-portrait.aelric { background-image: url(../assets/ui/cs/aelric_full.jpg); background-size: 260%; background-position: 52% 14%; }
 
 /* ---------------- Hero select ---------------- */
 #select .sel-title { position: absolute; top: 24px; left: 0; right: 0; text-align: center; margin: 0; font-size: 52px; color: #ffe2a3;
   text-shadow: 0 3px 0 #5a300c, 0 0 18px rgba(0,0,0,0.6); }
 .sel-cards { position: absolute; top: 105px; left: 0; right: 0; text-align: center; }
-.sel-card { display: inline-block; vertical-align: top; position: relative; width: 400px; margin: 0 28px; padding: 14px 14px 10px;
+.sel-card { display: inline-block; vertical-align: top; position: relative; width: 330px; margin: 0 12px; padding: 12px 12px 10px; cursor: pointer;
   background: rgba(250,232,196,0.95); border: 4px solid #8a6236; border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); text-align: left; }
-.sel-card img { display: block; width: 100%; height: 330px; object-fit: cover; object-position: 50% 12%; border-radius: 10px; }
+.sel-card img { display: block; width: 100%; height: 300px; object-fit: cover; object-position: 50% 12%; border-radius: 10px; }
 .sel-card h3 { margin: 10px 0 2px; font-size: 32px; color: #4a2a08; }
 .sel-card h3 small { font-size: 18px; color: #8a6236; font-weight: normal; }
-.sel-card p { margin: 0; font-size: 17px; color: #4a2a08; }
+.sel-card p { margin: 0; font-size: 16px; color: #4a2a08; min-height: 63px; }
+.sel-card .cpu { position: absolute; top: 22px; right: 22px; padding: 3px 10px; border-radius: 12px; background: rgba(60,110,50,0.92);
+  color: #eaffd8; font: bold 16px Georgia, serif; border: 2px solid #bfe9a8; }
+.sel-arrow, .cs-arrow { position: absolute; width: 64px; height: 64px; line-height: 60px; text-align: center; font-size: 34px; color: #ffe9b8; cursor: pointer;
+  background: rgba(70,44,20,0.9); border: 3px solid #e2b866; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+.sel-arrow { top: 300px; } .sel-arrow.l { left: 6px; } .sel-arrow.r { right: 6px; }
+.cs-arrow { top: 2px; width: 50px; height: 50px; line-height: 46px; font-size: 26px; z-index: 2; }
+.cs-arrow.l { left: -18px; } .cs-arrow.r { right: -18px; }
+.cs-arrow.focus { box-shadow: 0 0 0 4px #ffd75e, 0 0 18px #ffd75e; }
+.cs-play { position: absolute; left: 50%; top: -52px; transform: translateX(-50%); white-space: nowrap; padding: 6px 18px; border-radius: 18px;
+  background: #2f6a2a; color: #f2ffe4; font: bold 22px Georgia, serif; border: 3px solid #bfe9a8; box-shadow: 0 4px 12px rgba(0,0,0,0.45); cursor: pointer; display: none; }
+.cs-play.on { display: block; }
+.cs-play.focus { box-shadow: 0 0 0 4px #ffd75e, 0 0 18px #ffd75e; }
+.cs-play.info { background: rgba(70,44,20,0.92); border-color: #e2b866; color: #ffe9b8; cursor: default; }
 .sel-card.picked { border-color: #f3c64a; box-shadow: 0 0 0 4px rgba(243,198,74,0.5), 0 8px 24px rgba(0,0,0,0.5); }
 .sel-card .tags { position: absolute; top: 22px; left: 22px; }
 .ptag { display: inline-block; margin-right: 8px; padding: 4px 14px; border-radius: 14px; font: bold 22px Georgia, serif; color: #fff;
   border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 .ptag.p1 { background: #d79a12; } .ptag.p2 { background: #2f7fc9; }
 .ptag.ready { animation: none; outline: 3px solid #7dff9a; }
-.sel-help { position: absolute; bottom: 52px; left: 0; right: 0; text-align: center; margin: 0; font-size: 22px; color: #fff3d6; text-shadow: 0 2px 4px #000; }
-.sel-p2 { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; margin: 0; font-size: 19px; color: #ffe2a3; text-shadow: 0 2px 4px #000; }
-.sel-qr { display: inline-block; vertical-align: middle; width: 100px; height: 100px; margin: 0 8px; background: #fff; border-radius: 4px; }
-.sel-qr img { width: 100px; height: 100px; }
+.sel-help small { font-size: 17px; color: #d8f5c8; }
+.sel-help { position: absolute; top: 558px; left: 0; right: 0; text-align: center; margin: 0; font-size: 22px; color: #fff3d6; text-shadow: 0 2px 4px #000; }
+.sel-p2 { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; margin: 0; font-size: 19px; color: #ffe2a3; text-shadow: 0 2px 4px #000; }
+.sel-qr { display: inline-block; vertical-align: middle; width: 88px; height: 88px; margin: 0 8px; background: #fff; border-radius: 4px; }
+.sel-qr img { width: 88px; height: 88px; }

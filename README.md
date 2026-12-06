@@ -13,16 +13,17 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
 3. Hold the phone sideways and tap **Tap to start**: the gamepad goes fullscreen, locks to landscape and keeps the screen awake.
    On iPhone (no fullscreen for web pages) use **Share → Add to Home Screen** and open the pad from the home screen;
    on Android "Add to Home screen"/"Install app" works too. The pad remembers the last room code.
-4. Press ⚔ to start, then **choose your hero**: Zen or Lyra. The adventure begins in **Zenithia Town**.
+4. Press ⚔ to start, then **choose your hero** with ◀ ▶ (Zen, Lyra or Aelric — on a touch screen tap the arrows or a card).
+   The adventure begins in **Zenithia Town**.
 
 ### Two players
 
 Two phones can join the same room: the first phone is player 1, the second is player 2 (on the phone or tablet
 app, the person holding it is player 1 and a phone that scans the QR code is player 2). Each player chooses
-**Zen or Lyra** — both may pick the same hero. Player 2 can also join (or leave) at any time during the game.
+**Zen, Lyra or Aelric** — both may pick the same hero. Player 2 can also join (or leave) at any time during the game.
 
-- Choose on the hero-select screen (◀▶, ⚔ ready), or anytime with the **Zen / Lyra buttons at the top of the phone pad**,
-  or in the menu under Options → "Play as …". Switching keeps the player's level and EXP.
+- Choose on the hero-select screen (◀▶, ⚔ ready), or anytime with the **hero buttons at the top of the phone pad**,
+  or in the menu: ◀ ▶ on the hero name plate browses the heroes and ⚔ "Play as …" takes one over. Switching keeps the player's level and EXP.
 - Both players get the EXP of every kill. A fallen player gets back up after 8 seconds while the other is still
   standing; the game is over only when both are down. Monsters are tougher with two players.
 - Each player's Menu button opens their own character screen.
@@ -31,14 +32,27 @@ app, the person holding it is player 1 and a phone that scans the QR code is pla
 |---|---|---|---|
 | Stick | Arrows / WASD | Arrows | Move (and menu navigation) |
 | ⚔ Sword | J / Enter | OK | Attack (press up to 3× for a combo), talk, confirm |
-| Jump | Space / 1 | Ch+ | Jump – ground attacks, bites and breath pass under Zen |
+| Jump | Space / 1 | Ch+ | Jump – ground attacks, bites and breath pass under the hero |
 | Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, the hero can't be hit while dashing (no cooldown) |
-| ❄ Blue | K | Red | **Crescent Slash** – piercing ice wave (18 MP) |
-| 🔥 Fire | L | Green | **Flame Burst** – fire ring around Zen (35 MP) |
+| ❄ Blue | K | Red | Skill 1: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow** |
+| 🔥 Fire | L | Green | Skill 2: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain** |
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
 | ☰ Menu | Esc / M | Back | Character screen (pause) |
 
-USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when Zen is hit and shows HP/MP, potions and skill cooldowns.
+USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns.
+
+### Companions (computer-controlled heroes)
+
+The heroes nobody picked still come along and fight, controlled by the game (`js/ai.js`): with one player the other
+two heroes are companions, with two players the third one is. A companion uses the same moves as a player — Zen
+closes in with combos, Lyra and Aelric keep their distance and shoot — uses its skills on groups and bosses, steps out
+of glowing danger areas, jumps ice spikes and incoming shots, dashes away from wind-ups (not every time), drinks a
+potion when low and follows player 1 around town and between waves. It levels up with the party.
+Its HUD panel has a green frame and "CPU" next to the name.
+
+- Taking over: pick a companion's hero (pad buttons, or ◀ ▶ + ⚔ in the menu) and you swap places — your old hero
+  becomes the companion. A player who joins gets the companion of the hero they choose; one who leaves turns back into a companion.
+- Options → **Companions: On/Off** (remembered on the device). Monsters get a bit more HP for each companion.
 
 ## Android app (APK)
 
@@ -47,7 +61,7 @@ USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills
 
 - **Phones / tablets:** the controls are on the screen — a floating stick on the left (it centres where your thumb
   lands), ⚔ attack, jump, dash, the two skills and the potion on the right, ☰ menu at the top. Tap the screen to
-  start / continue. The Android Back button opens and closes the menu. The phone vibrates when Zen is hit.
+  start / continue. The Android Back button opens and closes the menu. The phone vibrates when your hero is hit.
 - **Android TV:** it also appears in the TV launcher; play with the remote or a gamepad, or pair a phone with the QR code.
 - The whole game is inside the APK (works offline, apart from phone pairing). It's the same game files shown in a
   fullscreen WebView (`android/`).
@@ -73,6 +87,9 @@ not playable yet.
 - **Zen** (Knight): sword combos up close; **Crescent Slash** (piercing ice wave) and **Flame Burst** (ring of fire).
 - **Lyra** (Arcanist): ⚔ fires magic bolts, the third in a row is a wide piercing arc; **Arcane Vortex** (pulls foes
   together and grinds them down) and **Crystal Storm** (crystals erupt all around her). Less HP, more MP.
+- **Aelric** (Ranger, elf archer): ⚔ shoots fast arrows, the third in a row is a charged arrow that pierces;
+  **Gale Arrow** (a piercing wind arrow trailing leaves, blue button) and **Arrow Rain** (a target circle in front of him
+  where arrows keep falling, fire button). Regains MP over time. Shadow Step and Nature's Ascent are shown but not playable yet.
 
 ## Content
 
@@ -81,11 +98,15 @@ not playable yet.
   the guard opens the **castle gate** to the Sky Temple once the ruins are cleared. After each level you return here.
   In a level, Options → "Retreat to town" leaves early. The town is built from `art/town.png` by `tools/build_town.py`.
   Meteors and flying enemies can still hit a jumping Zen – dash out of the way instead.
-- **Level 1 – Whispering Ruins** (forest): slimes, poison slimes, wolves, bees, shroomlings → boss **King Slime** (hops, slams, summons slimes, bursts into slimes).
+- **Level 1 – Whispering Ruins** (forest): slimes, poison slimes, wolves, bees, shroomlings and the plant monsters —
+  **Sproutlings** (spit seeds), **Snapjaws** (biting flytraps that also spit), **Eye Blooms** (shoot petal bolts),
+  **Cactlings** (charge and throw needles) → boss **King Slime** (hops, slams, summons slimes, bursts into slimes).
 - **Level 3 – Frostfall Peaks** (snow, opens after the Sky Temple — the castle gate offers both roads): Gale Spirits
   (tornadoes that shoot gusts — jump them), Frost Golems → boss **Frost Colossus** (heavy punch, ice spikes that erupt
   under the heroes when the ground glows blue — jump!, ice-shard volleys, calls Gale Spirits).
-- **Level 2 – Sky Temple**: skeletons, bone archers, ghosts, imp bats, dark slimes, stone golem → boss **Ancient Dragon** (claw, fire breath, meteor rain).
+- **Level 2 – Sky Temple**: skeletons, bone archers, ghosts, imp bats, dark slimes, stone golem and the demons —
+  **Imps** (fast claws and fireballs), **Bat Demons** (fly and cast dark orbs), **Horned Brutes** (big, heavy hits, throw bone
+  blades), **Gazers** (floating eyes that charge a beam — get off its line) → boss **Ancient Dragon** (claw, fire breath, meteor rain).
 - EXP and level-ups, crits, potion drops, combo attacks, two skills.
 
 ## Built for TVs (low memory)
@@ -115,5 +136,15 @@ pip install pillow numpy scipy
 python3 tools/build_assets.py art assets
 pip install opencv-python-headless
 python3 tools/build_town.py art assets
-python3 tools/build_lyra_frost.py art assets     # Lyra, her character screen, Frostfall and its monsters
+python3 tools/build_lyra_frost.py art assets     # Lyra's character screen, Frostfall background
+python3 tools/build_aelric_ui.py art assets      # Aelric's character screen art, equipment and skill icons
+python3 tools/build_potion.py art assets         # potion bottle and potion button
+python3 tools/build_sprites.py art assets        # run last: (re)cuts every sprite atlas
 ```
+
+`tools/cutter.py` is the sprite cutter used by `build_sprites.py`. It models the parchment background of each sheet
+(including its stains and the soft ground shadows under the characters), floods it away from the borders, removes
+enclosed background pockets, separates each frame by its connected parts instead of fixed grid cells (so no slivers of
+neighbouring frames), and gives the outline a soft anti-aliased edge with the background colour un-mixed from it.
+The plant and demon sheets (grey checkerboard backgrounds) are handled the same way. Each animation is aligned on the
+character's head or feet so it doesn't jitter.

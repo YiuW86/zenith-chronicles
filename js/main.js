@@ -1,6 +1,7 @@
 // Screens and the main loop: title (with pairing QR) -> hero select -> town hub <-> levels; pause = character screen.
 // Up to two players: player 1 (keyboard / remote / touch / first phone) and player 2 (second phone or gamepad),
-// who can join at any time. Each picks Zen or Lyra; both may pick the same hero.
+// who can join at any time. Each picks Zen, Lyra or Aelric (the same hero twice is fine); the heroes nobody
+// picked come along as computer-controlled companions (js/ai.js), unless they are switched off in Options.
 (function () {
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d', { alpha: false });
@@ -41,7 +42,7 @@
   // player 2 is in the game while their phone (or a second gamepad) is connected
   function present(slot) { return slot === 0 || Net.isConnected(1) || padCount() >= 2; }
   function snap(h) {
-    var keep = { slot: h.slot };
+    var keep = { slot: h.ai ? -1 : h.slot };
     STAT_KEYS.forEach(function (k) { keep[k] = h[k]; });
     return keep;
   }
@@ -50,17 +51,31 @@
   // ---------------------------------------------------------- hero select
   var pick = [{ cls: 'zen', ready: false }, { cls: 'lyra', ready: false }];
   function openSelect() { pick[0].ready = pick[1].ready = false; go('select'); renderSelect(); }
+  function cycle(cls, d) { var i = CLASS_ORDER.indexOf(cls); return CLASS_ORDER[(i + d + CLASS_ORDER.length) % CLASS_ORDER.length]; }
   function renderSelect() {
-    var p2 = present(1);
-    ['zen', 'lyra'].forEach(function (c) {
-      var tags = '';
+    var p2 = present(1), box = $('sel-cards');
+    if (!box.children.length) {      // one card per hero, built once from CLASSES
+      box.innerHTML = CLASS_ORDER.map(function (c) {
+        var C = CLASSES[c];
+        return '<div class="sel-card" id="sel-' + c + '" data-tap="pick:' + c + '"><img src="' + C.card + '" alt="' + C.name + '"><div class="tags"></div><span class="cpu"></span>' +
+          '<h3>' + C.name + ' <small>' + C.title + '</small></h3><p>' + C.blurb + '</p></div>';
+      }).join('');
+    }
+    CLASS_ORDER.forEach(function (c) {
+      var tags = '', mine = pick[0].cls === c || (p2 && pick[1].cls === c);
       for (var s = 0; s < 2; s++) {
         if (s === 1 && !p2) continue;
         if (pick[s].cls === c) tags += '<span class="ptag p' + (s + 1) + (pick[s].ready ? ' ready' : '') + '">P' + (s + 1) + (pick[s].ready ? ' ✔' : '') + '</span>';
       }
-      $('sel-' + c).querySelector('.tags').innerHTML = tags;
-      $('sel-' + c).classList.toggle('picked', pick[0].cls === c || (p2 && pick[1].cls === c));
+      var card = $('sel-' + c);
+      card.querySelector('.tags').innerHTML = tags;
+      card.classList.toggle('picked', mine);
+      var cpu = card.querySelector('.cpu');
+      cpu.textContent = !mine && G.companions ? 'Companion' : '';
+      cpu.style.display = !mine && G.companions ? '' : 'none';
     });
+    $('sel-comp').textContent = G.companions ? 'Heroes nobody picks fight at your side, controlled by the game (Options: Companions)'
+      : 'Companions are off: only the heroes you pick take part (Options: Companions)';
     $('sel-p2').innerHTML = p2 ? 'Player 2 is here – ◀▶ to choose, ⚔ when ready'
       : 'Player 2: scan the QR code with a second phone to join <div class="qr sel-qr" data-qr></div><b data-room-code></b>';
     Net.renderQr();
@@ -71,7 +86,7 @@
       if (s === 1 && !p2) { pick[1].ready = false; continue; }
       var P = Input.pl[s];
       if (!pick[s].ready && (P.pressed('dash') || (Math.abs(P.x) > 0.5 && !P.navLock))) {
-        pick[s].cls = pick[s].cls === 'zen' ? 'lyra' : 'zen'; changed = true; Sfx.play('select');
+        pick[s].cls = cycle(pick[s].cls, P.pressed('dash') || P.x > 0 ? 1 : -1); changed = true; Sfx.play('select');
       }
       P.navLock = Math.abs(P.x) > 0.5;
       if (P.pressed('atk')) { pick[s].ready = true; changed = true; Sfx.play('confirm'); }
@@ -85,10 +100,25 @@
     if (screen === 'select') { pick[slot].cls = cls; renderSelect(); return; }
     var h = G.heroFor(slot);
     if (h && h.cls !== cls && (screen === 'play' || screen === 'pause')) {
-      G.switchClass(h, cls);
-      if (screen === 'pause') CharScreen.render();
+      var n = G.playAs(h, cls);
+      if (screen === 'pause') { CharScreen.hero = n; CharScreen.view = cls; CharScreen.render(); }
     } else if (!h) pick[slot].cls = cls;
   };
+  // taps (touch screens) and clicks on anything marked data-tap
+  window.zcTap = function (what) {
+    var a = what.split(':');
+    if (screen === 'select') {
+      if (a[0] === 'sel') { pick[0].ready = false; pick[0].cls = cycle(pick[0].cls, +a[1]); Sfx.play('select'); renderSelect(); }
+      if (a[0] === 'pick') {
+        pick[0].cls = a[1]; pick[0].ready = true; Sfx.play('confirm');     // tapping a card chooses that hero
+        renderSelect();
+      }
+    } else if (screen === 'pause' && a[0] === 'cs') CharScreen.tap(a[1]);
+  };
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el !== document.body) { if (el.getAttribute && el.getAttribute('data-tap')) { window.zcTap(el.getAttribute('data-tap')); return; } el = el.parentNode; }
+  });
 
   // ---------------------------------------------------------- flow
   var SPAWN = { start: { x: 600, y: 470, face: 1 }, bridge: { x: 850, y: 655, face: -1 }, gate: { x: 1018, y: 250, face: -1 } };
@@ -97,6 +127,7 @@
     party[0].slot = 0;
     if (withP2) { var p = G.newHero(pick[1].cls); p.slot = 1; party.push(p); }
     parked = [null, null];
+    G.bench = {};
     Town.progress = { ruins: false, temple: false, peaks: false, gift: false, healed: false, met: {} };
     loadTown(SPAWN.start);
   }
@@ -128,7 +159,7 @@
     if (last) P.ended = true;
     $('clear-title').textContent = G.level.name + ' cleared!';
     $('clear-stats').innerHTML = 'Monsters defeated: <b>' + G.kills + '</b><br>' + G.heroes.map(function (h) {
-      return CLASSES[h.cls].name + ' is now <b>Lv. ' + h.lvl + '</b>';
+      return CLASSES[h.cls].name + (h.ai ? ' (companion)' : '') + ' is now <b>Lv. ' + h.lvl + '</b>';
     }).join(' · ');
     $('clear-next').textContent = last ? 'Press ⚔ to continue' : 'Press ⚔ to return to Zenithia Town';
     G.lastClear = last;
@@ -149,7 +180,7 @@
     var h2 = G.heroFor(1);
     if (present(1) && !h2) {
       var p1 = G.heroes[0];
-      var st = parked[1] || (function () { var n = G.newHero(pick[1].cls === p1.cls && !parked[1] ? (p1.cls === 'zen' ? 'lyra' : 'zen') : pick[1].cls, p1.lvl); return n; })();
+      var st = parked[1] || G.newHero(pick[1].cls, p1.lvl);
       G.addPlayer(1, st);
     } else if (!present(1) && h2) {
       if ((h2.goneT = (h2.goneT || 0) + 1 / 60) > 4) { parked[1] = snap(h2); G.removePlayer(1); }
