@@ -86,7 +86,7 @@
   function showPlayer(p) { var el = $('player'); el.textContent = 'P' + p; el.className = p === 2 ? 'p2' : ''; el.style.display = 'inline-block'; }
   // hero buttons: the chosen hero is highlighted, and the skill buttons show that hero's skills
   var curHero = null;
-  var ICONS = { zen: ['assets/ui/ctl_sk1.png', 'assets/ui/ctl_sk2.png'], lyra: ['assets/ui/cs/lsk0.png', 'assets/ui/cs/lsk1.png'], aelric: ['assets/ui/cs/ask0.png', 'assets/ui/cs/ask1.png'] };
+  var ICONS = { zen: ['assets/ui/ctl_sk1.png', 'assets/ui/ctl_sk2.png'], lyra: ['assets/ui/cs/lsk0.png', 'assets/ui/cs/lsk1.png'], aelric: ['assets/ui/cs/ask0.png', 'assets/ui/cs/ask1.png'], kael: ['assets/ui/cs/ksk0.png', 'assets/ui/cs/ksk1.png'] };
   function showHero(c) {
     if (c === curHero || !ICONS[c]) return;
     curHero = c;

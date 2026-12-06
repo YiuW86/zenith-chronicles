@@ -1,6 +1,6 @@
 // Character screen (opens with the Menu button): the hero's art, stats, equipment and skills,
 // with the Equipment / Skills / Stats / Items / Quests / Options tabs on the left.
-// The ◀ ▶ arrows on the name plate go through the heroes (Zen, Lyra, Aelric): a companion's or the other
+// The ◀ ▶ arrows on the name plate go through the heroes (Zen, Lyra, Aelric, Kael): a companion's or the other
 // player's hero shows its own stats, and ⚔ "Play as" takes that hero over (the old one carries on as a companion).
 // Navigation: ▲▼ tabs, ▶ or ⚔ to browse a tab's items, ◀ from the tabs to the hero arrows, Menu to go back / resume.
 var CharScreen = {

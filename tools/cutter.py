@@ -31,7 +31,7 @@ def masked_blur(img, m, sigma):
 
 
 class Sheet:
-    def __init__(self, name, src='art', kind='parch', erase=(), shadow=True, calm_t=14, edge_only=False, seal=0, pockets=True):
+    def __init__(self, name, src='art', kind='parch', erase=(), shadow=True, calm_t=14, edge_only=False, seal=0, pockets=True, dark_t=30):
         # seal: the background flood may not pass through openings narrower than about 2*seal+1 px
         #       (gaps in the outline of sprites with large parchment-coloured areas, like the dragon's belly)
         # pockets: also remove enclosed background-coloured areas
@@ -46,6 +46,18 @@ class Sheet:
             v = np.clip(a.mean(-1), 226, 255)
             bg = np.dstack([v, v, v])
             like = (sat < 22) & (lum > 160)
+        elif kind == 'dark':
+            # smooth dark gradient (Kael): the background is whatever is smooth; sprites have black outlines,
+            # effects glow (their glow fades into the background and gets a soft alpha, see soft=True)
+            gy, gx = np.gradient(nd.gaussian_filter(lum, 1.2))
+            calm = np.hypot(gx, gy) < 2.2
+            bg = masked_blur(a, calm, 22)
+            close = calm & (np.abs(a - bg).sum(-1) < 30)
+            bg = masked_blur(a, close, 22)
+            dist0 = np.abs(a - bg).sum(-1)
+            like = (dist0 < dark_t) | (calm & (dist0 < dark_t * 1.8) & (lum < bg.mean(-1) + 40))
+            bgs = bg.max(-1) - bg.min(-1)
+            self.glowlike = calm & (lum > (bg @ np.array([0.3, 0.59, 0.11], np.float32)) + 30) & (lum > 95)
         else:
             gy, gx = np.gradient(nd.gaussian_filter(lum, 1.0))
             calm = (np.hypot(gx, gy) < 3.5) & (lum > 150) & (sat < 70)
@@ -86,13 +98,17 @@ class Sheet:
         if kind == 'checker':
             mean_l = nd.mean(lum, lab, idx); sd_l = nd.standard_deviation(lum, lab, idx)
             pocket = (size >= 30) & ((sd_l > 6.5) | ((mean_l > 236) & (size > 400)))
+        elif kind == 'dark':
+            dist = np.abs(a - bg).sum(-1)
+            md = nd.mean(dist, lab, idx); sd_l = nd.standard_deviation(lum, lab, idx)
+            pocket = (size >= 40) & (md < 16) & (sd_l < 6) & pockets
         else:
             dist = np.abs(a - bg).sum(-1)
             md = nd.mean(dist, lab, idx)
             msat = nd.mean(sat - bgs, lab, idx)
             pocket = (size >= 24) & (md < 20) & (np.abs(msat) < 12) & (not edge_only) & pockets
         isbg |= np.isin(lab, idx[pocket])
-        if kind != 'checker' and shadow:
+        if kind == 'parch' and shadow:
             # soft ground shadows with a hard rim: grow the background a few pixels into
             # shadow-coloured pixels (a darker / lighter shade of the parchment), stopping at outlines
             grow = (k > 0.45) & (k < 1.35) & (res < 36) & (lum > 90)
@@ -119,15 +135,32 @@ class Sheet:
         self.fg = fg
         self.alpha = alpha
         self.col = col.astype(np.uint8)
+        # soft version for glowing effects: alpha from the distance to the background everywhere,
+        # colour un-mixed from it, and the faint outer glow kept (it is not cut at the flood edge)
+        if kind == 'dark':
+            glow = (nd.binary_dilation(fg, iterations=10) & (dist > 14)) | fg
+            sa = np.clip((dist - 14) / 150.0, 0, 1) ** 0.8
+            sa = np.where(glow, sa, 0).astype(np.float32)
+            sal = np.maximum(sa, 1e-3)[..., None]
+            # the character itself stays solid: only smooth, brighter-than-background pixels are glow
+            solid = fg & ~self.glowlike
+            self.salpha = np.where(solid, alpha, sa).astype(np.float32)
+            self.scol = np.where(solid[..., None], col, np.clip(bg + (a - bg) / sal, 0, 255)).astype(np.uint8)
+            self.sfg = glow
         SHEETS[name] = self
 
-    def rgba(self, m, box):
-        """RGBA image of mask m (local to box), cropped to its bounding box. Returns (img, (y0,x0))."""
+    def rgba(self, m, box, soft=False):
+        """RGBA image of mask m (local to box), cropped to its bounding box. Returns (img, (y0,x0)).
+        soft: glowing effect on a dark sheet: soft alpha, including the glow around the mask"""
         x0, y0, x1, y1 = box
+        if soft:
+            m = nd.binary_dilation(m, iterations=10) & self.sfg[y0:y1, x0:x1]
         ys, xs = np.where(m)
         a, b, c, d = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        al = (self.alpha[y0:y1, x0:x1] * m * 255).astype(np.uint8)
-        im = np.dstack([self.col[y0:y1, x0:x1], al])[a:b, c:d]
+        A = self.salpha if soft else self.alpha
+        C = self.scol if soft else self.col
+        al = (A[y0:y1, x0:x1] * m * 255).astype(np.uint8)
+        im = np.dstack([C[y0:y1, x0:x1], al])[a:b, c:d]
         return Image.fromarray(im, 'RGBA'), (a, c)
 
     def debug(self, path):
@@ -167,7 +200,7 @@ def _runs(fg, n, gap=4, minw=14):
     return runs
 
 
-def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012):
+def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012, soft=False, clip=False):
     """Slice a row (box) into n frames. cuts: optional explicit x positions (sheet coords) between frames."""
     S = SHEETS[sheet]
     x0, y0, x1, y1 = box
@@ -178,7 +211,8 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012):
     sizes = np.array(nd.sum(fg, lab, idx)); cents = nd.center_of_mass(fg, lab, idx)
     if cuts:
         xs = [0] + [c - x0 for c in cuts] + [x1 - x0]
-        runs = [(xs[i], xs[i + 1], False, False) for i in range(len(xs) - 1)]
+        # clip: cut the pixels at the given lines (glows that join neighbouring frames)
+        runs = [(xs[i], xs[i + 1], clip and i > 0, clip and i < len(xs) - 2) for i in range(len(xs) - 1)]
     else:
         runs = _runs(fg, n, gap)
     W = fg.shape[1]; colx = np.arange(W)[None, :]
@@ -201,8 +235,18 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012):
         l2, k2 = nd.label(sub)
         s2 = np.array(nd.sum(sub, l2, np.arange(1, k2 + 1)))
         keep = np.arange(1, k2 + 1)[s2 >= max(22, s2.max() * minpart)]
+        if sl or sr:   # small pieces lying against a cut belong to the neighbouring figure
+            sl_, sr_ = nd.find_objects(l2), []
+            for i, sl2 in enumerate(sl_):
+                if sl2 is None: continue
+                lo, hi = sl2[1].start, sl2[1].stop
+                if s2[i] < s2.max() * 0.2 and ((sl and lo <= a) or (sr and hi >= b)): sr_.append(i + 1)
+            keep = np.array([k_ for k_ in keep if k_ not in sr_])
         sub = np.isin(l2, keep)
-        im, (ty, tx) = S.rgba(sub, box)
+        im, (ty, tx) = S.rgba(sub, box, soft)
+        if soft:
+            sub2 = nd.binary_dilation(sub, iterations=10) & S.sfg[y0:y1, x0:x1]
+            tx = np.where(sub2)[1].min(); ty = np.where(sub2)[0].min()
         ys, xs = np.where(sub)
         if anchor == 'head':
             # head = top 35% of the biggest shape (ignores sparks, '!' marks and stray leaves)
@@ -216,11 +260,11 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012):
             ax = xs[sel].mean() - tx
         else:
             ax = im.width / 2
-        frames.append((im, ax, im.height))
+        frames.append((im, ax, (ys.max() + 1 - ty) if soft else im.height))
     return frames
 
 
-def one(sheet, box, keep='all', anchor='box'):
+def one(sheet, box, keep='all', anchor='box', soft=False):
     """A single sprite inside box. keep='main' keeps only the biggest shape (and ones close to its size)."""
     S = SHEETS[sheet]
     x0, y0, x1, y1 = box
@@ -229,7 +273,7 @@ def one(sheet, box, keep='all', anchor='box'):
         lab, k = nd.label(fg)
         s = nd.sum(fg, lab, np.arange(1, k + 1))
         fg = np.isin(lab, np.arange(1, k + 1)[s >= s.max() * 0.05])
-    im, _ = S.rgba(fg, box)
+    im, _ = S.rgba(fg, box, soft)
     return [(im, im.width / 2, im.height)]
 
 

@@ -98,13 +98,13 @@ var Town = {
     var hood = { name: P.met.hood ? 'Hooded Stranger' : '???', portrait: 'assets/ui/npc_hood.png' };
     var mira = { name: 'Healer Mira', portrait: 'assets/ui/npc_mira.png' };
     var bram = { name: 'Guard Bram', portrait: 'assets/ui/npc_bram.png' };
-    var me = G.hero, N = CLASSES[me.cls].name, zen = { name: N, portrait: me.cls }, ly = me.cls === 'lyra', ae = me.cls === 'aelric';
+    var me = G.hero, N = CLASSES[me.cls].name, zen = { name: N, portrait: me.cls }, ly = me.cls === 'lyra', ae = me.cls === 'aelric', ka = me.cls === 'kael';
     var say = function (who, text, extra) { var o = { name: who.name, portrait: who.portrait, text: text }; for (var k in extra) o[k] = extra[k]; return o; };
 
     if (id === 'pip') {
       if (P.temple) return [say(pip, 'Everyone\'s talking about the dragon! You\'re a real legend now, ' + N + '!'), say(zen, 'Just doing my job, Pip.')];
       if (P.ruins) return [say(pip, 'You beat the King Slime?! Was it really as big as a house?'), say(zen, 'Bigger.'),
-        say(pip, ly ? 'Whoa… can you teach me magic one day?' : ae ? 'Whoa… can you teach me to shoot a bow? I\'ll practise on apples!' : 'Whoa… I\'m going to be a knight just like you one day!')];
+        say(pip, ly ? 'Whoa… can you teach me magic one day?' : ae ? 'Whoa… can you teach me to shoot a bow? I\'ll practise on apples!' : ka ? 'Whoa… can I hold your sword? …Maybe when I\'m bigger.' : 'Whoa… I\'m going to be a knight just like you one day!')];
       return [say(pip, '' + N + '! ' + N + '! Slimes crawled out of the Whispering Ruins again!'),
         say(pip, 'Mom says their king is as big as a house. Is that true?'),
         say(zen, 'Only one way to find out.'),
@@ -118,7 +118,7 @@ var Town = {
       if (P.ruins) return [say(hood, 'The King Slime fell. Good.'),
         say(hood, 'But the Ancient Dragon guards the Sky Temple. Its breath is fire, its claws are stone.'),
         say(hood, 'Jump over the flames, or dash straight through them. Do not stand and trade blows.')];
-      return [say(hood, ly ? '…A Wizard\'s Staff. Few still know how to wield one.' : ae ? '…A bow of the old forest. The elves have not come down from the woods in a hundred years.' : '…You carry the Knight\'s Blade. So the old tales are true.'),
+      return [say(hood, ly ? '…A Wizard\'s Staff. Few still know how to wield one.' : ae ? '…A bow of the old forest. The elves have not come down from the woods in a hundred years.' : ka ? '…The Dreadcleaver. Its curse has not broken you yet. Good. You will need that strength.' : '…You carry the Knight\'s Blade. So the old tales are true.'),
         say(zen, 'Who are you?'),
         say(hood, 'A friend… for now. The slimes are only a symptom. Something stirs above the clouds.')];
     }

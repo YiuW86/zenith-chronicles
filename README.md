@@ -13,14 +13,14 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
 3. Hold the phone sideways and tap **Tap to start**: the gamepad goes fullscreen, locks to landscape and keeps the screen awake.
    On iPhone (no fullscreen for web pages) use **Share → Add to Home Screen** and open the pad from the home screen;
    on Android "Add to Home screen"/"Install app" works too. The pad remembers the last room code.
-4. Press ⚔ to start, then **choose your hero** with ◀ ▶ (Zen, Lyra or Aelric — on a touch screen tap the arrows or a card).
+4. Press ⚔ to start, then **choose your hero** with ◀ ▶ (Zen, Lyra, Aelric or Kael — on a touch screen tap the arrows or a card).
    The adventure begins in **Zenithia Town**.
 
 ### Two players
 
 Two phones can join the same room: the first phone is player 1, the second is player 2 (on the phone or tablet
 app, the person holding it is player 1 and a phone that scans the QR code is player 2). Each player chooses
-**Zen, Lyra or Aelric** — both may pick the same hero. Player 2 can also join (or leave) at any time during the game.
+**Zen, Lyra, Aelric or Kael** — both may pick the same hero. Player 2 can also join (or leave) at any time during the game.
 
 - Choose on the hero-select screen (◀▶, ⚔ ready), or anytime with the **hero buttons at the top of the phone pad**,
   or in the menu: ◀ ▶ on the hero name plate browses the heroes and ⚔ "Play as …" takes one over. Switching keeps the player's level and EXP.
@@ -34,8 +34,8 @@ app, the person holding it is player 1 and a phone that scans the QR code is pla
 | ⚔ Sword | J / Enter | OK | Attack (press up to 3× for a combo), talk, confirm |
 | Jump | Space / 1 | Ch+ | Jump – ground attacks, bites and breath pass under the hero |
 | Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, the hero can't be hit while dashing (no cooldown) |
-| ❄ Blue | K | Red | Skill 1: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow** |
-| 🔥 Fire | L | Green | Skill 2: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain** |
+| ❄ Blue | K | Red | Skill 1: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow**, Kael **Shadow Rend** |
+| 🔥 Fire | L | Green | Skill 2: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain**, Kael **Voidbreaker** |
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
 | ☰ Menu | Esc / M | Back | Character screen (pause) |
 
@@ -44,8 +44,8 @@ USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills
 ### Companions (computer-controlled heroes)
 
 The heroes nobody picked still come along and fight, controlled by the game (`js/ai.js`): with one player the other
-two heroes are companions, with two players the third one is. A companion uses the same moves as a player — Zen
-closes in with combos, Lyra and Aelric keep their distance and shoot — uses its skills on groups and bosses, steps out
+three heroes are companions, with two players the other two are. A companion uses the same moves as a player — Zen and Kael
+close in with combos, Lyra and Aelric keep their distance and shoot — uses its skills on groups and bosses, steps out
 of glowing danger areas, jumps ice spikes and incoming shots, dashes away from wind-ups (not every time), drinks a
 potion when low and follows player 1 around town and between waves. It levels up with the party.
 Its HUD panel has a green frame and "CPU" next to the name.
@@ -90,6 +90,10 @@ not playable yet.
 - **Aelric** (Ranger, elf archer): ⚔ shoots fast arrows, the third in a row is a charged arrow that pierces;
   **Gale Arrow** (a piercing wind arrow trailing leaves, blue button) and **Arrow Rain** (a target circle in front of him
   where arrows keep falling, fire button). Regains MP over time. Shadow Step and Nature's Ascent are shown but not playable yet.
+- **Kael** (Shadow Berserker): a cursed greatsword — slower, wide and heavy swings, the third in a row a sweeping
+  shadow slash; **Shadow Rend** (a wave of shadow that cuts through the whole line) and **Voidbreaker** (the void erupts
+  around him and blasts foes away). Most HP and DEF, least speed. **Fury:** below half HP his blows hit 25% harder.
+  Bloodrush and Eclipse Roar are shown but not playable yet.
 
 ## Content
 
@@ -138,6 +142,7 @@ pip install opencv-python-headless
 python3 tools/build_town.py art assets
 python3 tools/build_lyra_frost.py art assets     # Lyra's character screen, Frostfall background
 python3 tools/build_aelric_ui.py art assets      # Aelric's character screen art, equipment and skill icons
+python3 tools/build_kael_ui.py art assets        # Kael's character screen art, equipment and skill icons
 python3 tools/build_potion.py art assets         # potion bottle and potion button
 python3 tools/build_sprites.py art assets        # run last: (re)cuts every sprite atlas
 ```
@@ -146,5 +151,7 @@ python3 tools/build_sprites.py art assets        # run last: (re)cuts every spri
 (including its stains and the soft ground shadows under the characters), floods it away from the borders, removes
 enclosed background pockets, separates each frame by its connected parts instead of fixed grid cells (so no slivers of
 neighbouring frames), and gives the outline a soft anti-aliased edge with the background colour un-mixed from it.
-The plant and demon sheets (grey checkerboard backgrounds) are handled the same way. Each animation is aligned on the
+The plant and demon sheets (grey checkerboard backgrounds) are handled the same way, and Kael's sheet (a dark purple
+gradient) gets its own background model: glowing effects keep their glow as soft transparency while the character stays solid.
+Figures that touch (cloaks, hair, effects overlapping the next pose) are split at the thinnest column between them. Each animation is aligned on the
 character's head or feet so it doesn't jitter.

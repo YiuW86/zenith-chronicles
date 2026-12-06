@@ -166,9 +166,37 @@ var CLASSES = {
       { name: 'Shadow Step',     icon: 'assets/ui/cs/ask2.png', locked: true, desc: 'Vanish into the leaves and reappear behind a foe.' },
       { name: 'Nature\'s Ascent', icon: 'assets/ui/cs/ask3.png', locked: true, desc: 'The forest lifts Aelric up – and all his arrows with him.' }
     ]
+  },
+  kael: {
+    name: 'Kael', title: 'Shadow Berserker', sheet: 'kael', portraits: 'kael_portraits', art: 'assets/ui/cs/kael_full.jpg', card: 'assets/ui/kael.jpg',
+    base: { maxhp: 290, maxmp: 100, atk: 21, def: 4, spd: 92, crit: 0.10, acc: 0.88, eva: 0.03, resfire: 0.05, resice: 0.15 },
+    grow: { maxhp: 64, maxmp: 11, atk: 8, def: 4 },
+    weapon: 'greatsword', blurb: 'Cursed greatsword. Slow, heavy sweeping blows, a rending shadow wave and a void eruption.',
+    melee: true, fury: true, regen: 4, hud: ['ksk0', 'ksk1'],
+    look: { walk: 5, attack: [[0, 1], [2, 3], [4, 6]], sk1: [6, 7], skill: [0, 1, 2, 3, 4], hurt: [0, 1], down: [1, 2], death: [0, 1, 2, 3, 4, 5, 6],
+      face: [0, 2, 3], faceY: 140, faceS: 1.05 },
+    note: 'Greatsword: wide, heavy swings; the third press in a row is a sweeping shadow slash. Fury: below half HP his blows hit harder.',
+    equip: [
+      { name: 'Dreadcleaver',   icon: 'keq0', bonus: { atk: 15, crit: 0.05 }, desc: 'A colossal blade for a cursed warrior.' },
+      { name: 'Horned Helm',    icon: 'keq1', bonus: { def: 5, maxhp: 30 },   desc: 'Black iron, horned like the beasts it has slain.' },
+      { name: 'Shadow Shroud',  icon: 'keq2', bonus: { eva: 0.02, resice: 0.05 }, desc: 'Torn, and darker than any dye could make it.' },
+      { name: 'Dread Plate',    icon: 'keq3', bonus: { def: 7, maxhp: 60 },   desc: 'Heavy plate that drinks the light.' },
+      { name: 'Iron Grips',     icon: 'keq4', bonus: { atk: 4, acc: 0.03 },   desc: 'They never let go of the blade. Perhaps they cannot.' },
+      { name: 'Warlord Greaves', icon: 'keq5', bonus: { spd: 6, def: 2 },     desc: 'Every step a promise of violence.' }
+    ],
+    skills: {
+      sk1: { name: 'Shadow Rend',  mp: 20, cd: 1.3, mult: 1.9, icon: 'assets/ui/cs/ksk0.png', desc: 'A wave of shadow torn from the blade, cutting through every foe in a line.' },
+      sk2: { name: 'Voidbreaker',  mp: 38, cd: 4.5, mult: 2.7, icon: 'assets/ui/cs/ksk1.png', desc: 'Kael drives his blade down; the void erupts around him and drags foes into the blast.' }
+    },
+    list: [
+      { key: 'sk1', icon: 'assets/ui/cs/ksk0.png' },
+      { key: 'sk2', icon: 'assets/ui/cs/ksk1.png' },
+      { name: 'Bloodrush',    icon: 'assets/ui/cs/ksk2.png', locked: true, desc: 'Trade health for a frenzy of faster, harder blows.' },
+      { name: 'Eclipse Roar', icon: 'assets/ui/cs/ksk3.png', locked: true, desc: 'A roar from the abyss that freezes foes in terror.' }
+    ]
   }
 };
-var CLASS_ORDER = ['zen', 'lyra', 'aelric'];
+var CLASS_ORDER = ['zen', 'lyra', 'aelric', 'kael'];
 var STAT_KEYS = ['cls', 'ai', 'lvl', 'exp', 'next', 'maxhp', 'maxmp', 'atk', 'def', 'spd', 'crit', 'acc', 'eva', 'resfire', 'resice', 'potions'];
 function heroSkills(h) { return CLASSES[(h && h.cls) || 'zen'].skills; }
 
@@ -493,6 +521,7 @@ var G = {
         var mult = [1, 1.1, 1.6][h.combo];
         if (h.cls === 'lyra') this.lyraBolt(h, h.combo);
         else if (h.cls === 'aelric') this.aelricArrow(h, h.combo);
+        else if (h.cls === 'kael') this.kaelSwing(h, h.combo, mult);
         else { this.meleeHit(h, 120 + (h.combo === 2 ? 30 : 0), 45, mult, h.combo === 2 ? 260 : 120); Sfx.play('swing'); }
       }
       if (h.t >= dur) {
@@ -513,6 +542,11 @@ var G = {
           this.shots.push({ kind: 'gale', x: h.x + h.face * 60, y: h.y, vx: h.face * 1050, life: 0.75, team: 'hero', owner: h,
             dmg: this.skillMult('sk1', h), hit: [], scale: 0.62, pierce: true, trail: 0 });
           Sfx.play('slash');
+        } else if (h.cls === 'kael') {
+          // Shadow Rend: a wave of shadow that cuts through the whole line
+          this.shots.push({ kind: 'rend', x: h.x + h.face * 70, y: h.y, vx: h.face * 900, life: 0.75, team: 'hero', owner: h,
+            dmg: this.skillMult('sk1', h), hit: [], scale: 1.0, pierce: true, trail: 0 });
+          Sfx.play('slash'); this.shake = Math.max(this.shake, 0.12);
         } else {
           this.shots.push({ kind: 'crescent', x: h.x + h.face * 60, y: h.y, vx: h.face * 950, life: 0.8, team: 'hero', owner: h,
             dmg: this.skillMult('sk1', h), hit: [], scale: 0.9 });
@@ -523,7 +557,7 @@ var G = {
     } else if (h.state === 'sk2') {
       if (!h.hitDone && h.t > 0.28) {
         h.hitDone = true;
-        if (h.cls === 'lyra') this.crystalStorm(h); else if (h.cls === 'aelric') this.arrowRain(h); else this.flameBurst(h);
+        if (h.cls === 'lyra') this.crystalStorm(h); else if (h.cls === 'aelric') this.arrowRain(h); else if (h.cls === 'kael') this.voidbreaker(h); else this.flameBurst(h);
       }
       if (h.t > 0.65) { h.state = 'idle'; h.anim = 0; }
     } else if (h.state === 'hurt') {
@@ -579,6 +613,31 @@ var G = {
     } else {
       this.shots.push({ kind: 'harrow', x: h.x + h.face * 55, y: h.y, vx: h.face * 1250, life: 0.55, team: 'hero', owner: h, dmg: 0.9, hit: [], scale: 1 });
       Sfx.play('swing');
+    }
+  },
+  // Kael's greatsword: wide heavy swings; the third is a sweeping shadow slash with a long reach
+  kaelSwing: function (h, combo, mult) {
+    if (combo === 2) {
+      this.meleeHit(h, 215, 70, mult * 1.15, 320);
+      this.fx.push({ sheet: 'kael_fx', anim: 'slash', x: h.x + h.face * 120, y: h.y + 10, life: 0.25, max: 0.25, scale: 1.1, flip: h.face < 0 });
+      Sfx.play('slash'); this.shake = Math.max(this.shake, 0.15);
+    } else { this.meleeHit(h, 165, 55, mult * 1.1, 170); Sfx.play('swing'); }
+  },
+  // Voidbreaker: the void erupts around Kael, pulls foes in, then blasts them away
+  voidbreaker: function (h) {
+    Sfx.play('fire'); this.shake = 0.4;
+    this.fx.push({ sheet: 'kael_fx', anim: 'vortex', x: h.x, y: h.y + 45, life: 0.6, max: 0.6, scale: 1.6, grow: 1.4 });
+    this.fx.push({ sheet: 'kael_fx', anim: 'burst', x: h.x, y: h.y + 8, life: 0.45, max: 0.45, scale: 1.3, grow: 0.5 });
+    for (var i = 0; i < 8; i++) {
+      var a = i / 8 * Math.PI * 2;
+      this.fx.push({ sheet: 'kael_fx', anim: 'flame', x: h.x + Math.cos(a) * 60, y: h.y + Math.sin(a) * 25, vx: Math.cos(a) * 380, vy: Math.sin(a) * 160,
+        life: 0.5, max: 0.5, scale: 0.6, flip: Math.cos(a) < 0, grow: 0.3 });
+    }
+    var R = 260;
+    for (var j = 0; j < this.enemies.length; j++) {
+      var e = this.enemies[j]; if (e.state === 'dead' || e.state === 'enter') continue;
+      var dx = e.x - h.x, dy = (e.y - h.y) * 2;
+      if (Math.sqrt(dx * dx + dy * dy) < R + e.d.r) this.damageEnemy(e, this.skillMult('sk2', h), dx >= 0 ? 1 : -1, 420, true);
     }
   },
   // Arrow Rain: a target circle ahead; arrows fall on it for a second and a half
@@ -654,6 +713,7 @@ var G = {
       return;
     }
     var crit = Math.random() < h.crit;
+    if (CLASSES[h.cls].fury && h.hp < h.maxhp * 0.5) mult *= 1.25;     // Kael's Fury
     var dmg = Math.max(1, Math.round(h.atk * mult * rand(0.9, 1.1) * (crit ? 1.8 : 1) - e.d.def * 0.5));
     e.hp -= dmg; e.flash = 0.15;
     if (!e.d.boss && !e.d.heavy) { e.kx = dir * knock; if (e.state !== 'attack') { e.state = 'hurt'; e.t = 0; } }
@@ -1001,6 +1061,7 @@ var G = {
             }
           }
         } else {
+          if (s.kind === 'rend' && (s.trail -= dt) <= 0) { s.trail = 0.04; this.fx.push({ sheet: 'kael_fx', anim: 'flame', x: s.x - s.vx * 0.03, y: s.y + rand(-14, 14), vx: -s.vx * 0.05, vy: rand(-40, 10), life: 0.28, max: 0.28, scale: rand(0.3, 0.45), flip: s.vx < 0 }); }
           if (s.kind === 'gale' && (s.trail -= dt) <= 0) { s.trail = 0.05; this.fx.push({ sheet: 'aelric_fx', anim: 'leaves', x: s.x, y: s.y - 30, vx: -s.vx * 0.1, vy: rand(-30, 30), life: 0.3, max: 0.3, scale: 0.35 }); }
           for (var j = 0; j < this.enemies.length; j++) {
             var e = this.enemies[j];
@@ -1008,7 +1069,7 @@ var G = {
             if (Math.abs(e.x - s.x) < 50 + e.d.r * 0.6 && Math.abs(e.y - s.y) < 50 + e.d.r * 0.3) {
               var single = s.kind === 'orb' || s.kind === 'harrow';
               s.hit.push(e); this.damageEnemy(e, s.dmg, s.vx > 0 ? 1 : -1, single ? 90 : 200, !single);
-              if (s.kind === 'orb') { s.life = 0; this.fx.push({ sheet: 'lyra_fx', anim: 'burst', x: s.x, y: s.y - 50, life: 0.25, max: 0.25, scale: 0.4 }); break; }
+              if (s.kind === 'orb') { s.life = 0; this.fx.push({ sheet: 'lyra_fx', anim: 'burst', x: s.x, y: s.y - 66, life: 0.25, max: 0.25, scale: 0.4 }); break; }
               if (s.kind === 'harrow') { s.life = 0; this.fx.push({ sheet: 'aelric_fx', anim: 'burst', x: s.x, y: s.y - 30, life: 0.22, max: 0.22, scale: 0.3 }); break; }
             }
           }
@@ -1155,7 +1216,7 @@ var G = {
       var sh = this.shots[s];
       var fade = Math.min(1, sh.life * 3);
       if (sh.kind === 'crescent') Assets.draw(ctx, 'fx', 'crescent', 0, sh.x, sh.y - 20, sh.vx < 0, sh.scale, fade);
-      else if (sh.kind === 'orb') Assets.draw(ctx, 'lyra_fx', 'orb', 0, sh.x, sh.y - 40, false, sh.scale, fade);
+      else if (sh.kind === 'orb') Assets.draw(ctx, 'lyra_fx', 'orb', 0, sh.x, sh.y - 62, false, sh.scale, fade);
       else if (sh.kind === 'arc') Assets.draw(ctx, 'lyra_fx', 'crescent', 0, sh.x, sh.y - 10, sh.vx < 0, sh.scale, fade);
       else if (sh.kind === 'vortex') {
         ctx.save(); ctx.translate(sh.x, sh.y - 30); ctx.scale(1, 0.55); ctx.rotate(-this.time * 9);
@@ -1167,6 +1228,10 @@ var G = {
         Assets.draw(ctx, sh.sheet, 'shot', Math.floor(this.time * 10) % nf, sh.x, sh.y - 28 - sh.lift, sh.vx < 0, sh.scale, fade);
       }
       else if (sh.kind === 'charged') Assets.draw(ctx, 'aelric_fx', 'charged', 0, sh.x, sh.y - 48, sh.vx < 0, sh.scale, fade);
+      else if (sh.kind === 'rend') {     // Shadow Rend: a tall shadow blade wave, two streaks
+        Assets.draw(ctx, 'kael_fx', 'slash', 0, sh.x, sh.y + 6, sh.vx < 0, 1.25, fade);
+        Assets.draw(ctx, 'kael_fx', 'slash', 0, sh.x - Math.sign(sh.vx) * 34, sh.y + 2, sh.vx < 0, 0.95, fade * 0.7);
+      }
       else if (sh.kind === 'gale') {
         Assets.draw(ctx, 'aelric_fx', 'crescent', 0, sh.x, sh.y - 10, sh.vx < 0, sh.scale, fade);
         Assets.draw(ctx, 'aelric_fx', 'charged', 0, sh.x + Math.sign(sh.vx) * 20, sh.y - 48, sh.vx < 0, 0.8, fade);
@@ -1238,7 +1303,7 @@ var G = {
         var dur = h.combo === 2 ? 0.38 : 0.28, k = Math.min(1, h.t / dur);
         anim = 'attack'; idx = L.attack[h.combo][k < 0.45 ? 0 : 1]; break;
       case 'sk1': anim = 'attack'; idx = L.sk1[h.t < 0.12 ? 0 : 1]; break;
-      case 'sk2': anim = 'skill'; idx = L.skill[h.t < 0.28 ? 0 : h.t > 0.45 ? 2 : 1]; break;
+      case 'sk2': anim = 'skill'; idx = L.skill.length > 3 ? L.skill[Math.min(L.skill.length - 1, Math.floor(h.t / 0.65 * L.skill.length))] : L.skill[h.t < 0.28 ? 0 : h.t > 0.45 ? 2 : 1]; break;
       case 'hurt':
         anim = 'hurt'; idx = h.down ? L.down[h.t < 0.3 ? 0 : 1] : L.hurt[h.t < 0.15 ? 0 : 1]; break;
       case 'dead': anim = 'death'; idx = L.death[Math.min(L.death.length - 1, Math.floor(h.t * 3))]; break;
@@ -1344,7 +1409,8 @@ var G = {
   circleImg: function (ctx, img, x, y, r) {
     if (!img) return;
     ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(img, x - r * 1.12, y - r * 1.12, r * 2.24, r * 2.24); ctx.restore();
+    var k = r * 2.24 / Math.min(img.width, img.height), w = img.width * k, h = img.height * k;   // cover, keep the icon's shape
+    ctx.drawImage(img, x - w / 2, y - h / 2, w, h); ctx.restore();
   },
 
   bar: function (ctx, x, y, w, h, frac, color, label, text) {

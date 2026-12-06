@@ -1,6 +1,6 @@
 // Screens and the main loop: title (with pairing QR) -> hero select -> town hub <-> levels; pause = character screen.
 // Up to two players: player 1 (keyboard / remote / touch / first phone) and player 2 (second phone or gamepad),
-// who can join at any time. Each picks Zen, Lyra or Aelric (the same hero twice is fine); the heroes nobody
+// who can join at any time. Each picks Zen, Lyra, Aelric or Kael (the same hero twice is fine); the heroes nobody
 // picked come along as computer-controlled companions (js/ai.js), unless they are switched off in Options.
 (function () {
   var canvas = document.getElementById('game');

@@ -72,7 +72,7 @@ for r, (y0, y1) in enumerate([(414, 516), (525, 627)]):
     for k, (x0, x1) in enumerate([(993, 1094), (1103, 1204), (1213, 1314)]):
         cs.crop((x0 + 8, y0 + 8, x1 - 8, y1 - 8)).save(f'{OUT}/ui/cs/leq{r * 3 + k}.png', optimize=True)
 for k, (x0, x1) in enumerate([(1013, 1141), (1168, 1296), (1323, 1451), (1478, 1606)]):
-    cs.crop((x0 + 6, 716, x1 - 6, 818)).resize((116, 116), Image.LANCZOS).save(f'{OUT}/ui/cs/lsk{k}.png', optimize=True)   # icon only, no Lv. label
+    cs.crop((x0 + 13, 716, x1 - 13, 818)).resize((116, 116), Image.LANCZOS).save(f'{OUT}/ui/cs/lsk{k}.png', optimize=True)   # icon only, no Lv. label, square
 # hero-select card + phone pick buttons
 cs.crop((300, 40, 950, 740)).resize((520, 560), Image.LANCZOS).save(f'{OUT}/ui/lyra.jpg', quality=82)
 print('lyra + frost done')
