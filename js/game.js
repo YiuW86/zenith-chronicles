@@ -245,11 +245,10 @@ var G = {
   shake: 0, hitStop: 0, banner: null, time: 0,
   onLevelClear: null, onGameOver: null,
 
-  PARTY_MAX: 3,
+  PARTY_MAX: 3,    // heroes on the field at once (players + companions)
   // air time: a hit landed in the air lifts the hero a little and holds them up for a moment, up to AIR_HITS times
-  // before they touch the ground again (Options; 0 = off)
-  AIR_HITS: (function () { var v = window.localStorage && localStorage.getItem('zc-air'); return v !== null && v !== undefined && v !== '' && !isNaN(+v) ? +v : 3; })(),
-  AIR_POP: 300, AIR_HOLD: 0.35,    // heroes on the field at once (players + companions)
+  // before they touch the ground again. An attack in the air that hits nothing (or a hit past the limit) drops the hero at once.
+  AIR_HITS: 4, AIR_POP: 300, AIR_HOLD: 0.35, AIR_DROP: 420,
   GRAVITY: 2300, JUMP_V: 820, JUMP_V2: 760,    // jump: about 145 px high, double jump about 125 px more
   camX: 0,        // side-scrolling levels: left edge of the view in the level
   floorX: function (y) {
@@ -384,7 +383,7 @@ var G = {
   },
   resetHero: function (h) {
     h.state = 'idle'; h.t = 0; h.anim = 0; h.inv = 0; h.combo = 0; h.queued = false; h.hitDone = false; h.air = false;
-    h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false; h.airHits = 0; h.hoverT = 0;
+    h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false; h.airHits = 0; h.hoverT = 0; h.missAt = 0;
     h.cd1 = h.cd2 = h.potCd = 0; h.reviveT = 0; h.buffs = {};
   },
   // stats -> a hero standing at x, y for player `slot`
@@ -909,11 +908,16 @@ var G = {
     if (h.state !== 'dead') h.mp = Math.min(h.maxmp, h.mp + C.regen * dt);
     // height above the ground: jumps and double jumps rise and fall back (gravity pauses during an air dash)
     if ((h.z > 0 || h.vz > 0) && h.state !== 'dash' && h.state !== 'fall') {
-      var hang = (h.state === 'attack' || h.state === 'sk1' || h.state === 'sk2') && h.vz < 0 ? 0.45 : 1;   // attacking in the air: a short hang
+      var hang = 1;
       if (h.hoverT > 0) { h.hoverT -= dt; if (h.vz < 0) { hang = 0.1; h.vz = Math.max(h.vz, -60); } }      // air time after a hit: held up
+      // an attack or skill started in the air that has hit nothing by the time it should have: straight down
+      if (h.missAt && this.time >= h.missAt) {
+        h.missAt = 0;
+        if (!(h.airHitAt >= h.actAt)) { h.hoverT = 0; h.vz = Math.min(h.vz, -this.AIR_DROP); }
+      }
       h.vz -= this.GRAVITY * hang * dt; h.z += h.vz * dt;
       if (h.z <= 0) {
-        h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false; h.airHits = 0; h.hoverT = 0;
+        h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false; h.airHits = 0; h.hoverT = 0; h.missAt = 0;
         if (h.state === 'jump') { h.state = 'idle'; h.anim = 0; this.addFx('splash', h.x, h.y + 4, 0.35, 0.25); }
       }
     }
@@ -1065,6 +1069,8 @@ var G = {
   heroAttack: function (c) {
     var h = this.hero;
     h.state = 'attack'; h.combo = c; h.t = 0; h.queued = false; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0; h.actAt = this.time;
+    // in the air: when the hit is due, a miss drops the hero (a shot that lands while they are still up catches them again)
+    h.missAt = h.airAtk ? this.time + (c === 2 ? 0.38 : 0.28) * 0.4 + 0.06 : 0;
     this.useBuf(h, 'atk');
     if (Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
   },
@@ -1079,6 +1085,7 @@ var G = {
     h.mp -= s.mp; h[cdk] = s.cd;
     if (s.hp) { h.hp -= Math.round(h.maxhp * s.hp); this.text(h.x, h.y - 130, '-' + Math.round(h.maxhp * s.hp), '#c070ff', 22); }
     h.state = s.kind; h.casting = id; h.t = 0; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0; h.actAt = this.time;
+    h.missAt = h.airAtk && s.mult > 0 ? this.time + (s.kind === 'sk1' ? 0.12 : 0.28) + 0.1 : 0;     // buffs and heals hit nothing: no drop
     if (s.kind === 'sk1' && Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
     if (s.kind === 'sk2') Sfx.play('select');
   },
@@ -1908,7 +1915,7 @@ var G = {
   // ------------------------------------------------------------ drawing
   draw: function (ctx) {
     ctx.save();
-    if (this.shake > 0) ctx.translate(rand(-1, 1) * this.shake * 14, rand(-1, 1) * this.shake * 10);
+    if (this.shake > 0) ctx.translate(Math.round(rand(-1, 1) * this.shake * 14), Math.round(rand(-1, 1) * this.shake * 10));   // whole pixels: no resampling
     var L = this.level, cx = L.scroll ? Math.round(this.camX) : 0;
     if (L.tiles) {       // side-scrolling: only the background tiles in view
       ctx.fillStyle = '#120a1c'; ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -1917,8 +1924,8 @@ var G = {
         if (tim) ctx.drawImage(tim, ti * L.tileW - cx, 0);
       }
     } else {
-      var bg = Assets.images.bg;
-      if (bg) ctx.drawImage(bg, -10, -10, W + 20, H + 20);
+      var bg = this.bgLayer();
+      if (bg) ctx.drawImage(bg, -10, -10);
     }
     ctx.translate(-cx, 0);
 
@@ -2066,15 +2073,51 @@ var G = {
       ctx.globalAlpha = Math.min(1, tx.life / tx.max * 2);
       // damage numbers pop: they start big and settle within a tenth of a second
       var tsz = tx.pop ? Math.round(tx.size * (1 + 0.7 * Math.max(0, 1 - (tx.max - tx.life) / 0.1))) : tx.size;
-      ctx.font = 'bold ' + tsz + 'px Georgia, serif';
-      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,15,5,0.9)';
-      ctx.strokeText(tx.s, tx.x, tx.y); ctx.fillStyle = tx.color; ctx.fillText(tx.s, tx.x, tx.y);
+      if (tsz !== tx.size) {          // still popping (a tenth of a second): drawn live
+        ctx.font = 'bold ' + tsz + 'px Georgia, serif';
+        ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,15,5,0.9)';
+        ctx.strokeText(tx.s, tx.x, tx.y); ctx.fillStyle = tx.color; ctx.fillText(tx.s, tx.x, tx.y);
+      } else {
+        var ti = tx.img || (tx.img = this.textSprite(tx.s, tx.color, tx.size));
+        ctx.drawImage(ti, Math.round(tx.x - ti.width / 2), Math.round(tx.y - ti.base));
+      }
     }
     ctx.globalAlpha = 1;
     if (this.level.town) Town.draw(ctx);
     ctx.restore();
     if (L.scroll) this.drawScrollHud(ctx);
     this.drawHud(ctx);
+  },
+
+  // the background, scaled once to its drawn size (a little larger than the screen, for the screen shake), so each frame
+  // is a plain copy instead of resampling the whole picture (much faster on phones; the picture is the same)
+  bgLayer: function () {
+    var bg = Assets.images.bg;
+    if (!bg || !bg.complete || !bg.naturalWidth) return null;
+    if (this._bgSrc !== bg) {
+      var c = this._bgCanvas || (this._bgCanvas = document.createElement('canvas'));
+      c.width = W + 20; c.height = H + 20;
+      var x = c.getContext('2d', { alpha: false });
+      if ('imageSmoothingQuality' in x) x.imageSmoothingQuality = 'high';
+      x.drawImage(bg, 0, 0, W + 20, H + 20);
+      this._bgSrc = bg;
+    }
+    return this._bgCanvas;
+  },
+  // a finished damage number / message as a ready image (drawing text is slow on phones); cached by text, colour and size
+  textSprite: function (s, color, size) {
+    var key = s + '|' + color + '|' + size, T = this._textCache || (this._textCache = { n: 0, map: {} });
+    if (T.map[key]) return T.map[key];
+    if (T.n > 160) { T.map = {}; T.n = 0; }
+    var c = document.createElement('canvas'), x = c.getContext('2d'), font = 'bold ' + size + 'px Georgia, serif';
+    x.font = font;
+    var w = Math.ceil(x.measureText(s).width) + 12, h = Math.ceil(size * 1.45) + 8;
+    c.width = w; c.height = h;
+    x.font = font; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = 'rgba(30,15,5,0.9)'; x.lineJoin = 'miter';
+    c.base = Math.ceil(size * 1.05) + 4;
+    x.strokeText(s, w / 2, c.base); x.fillStyle = color; x.fillText(s, w / 2, c.base);
+    T.map[key] = c; T.n++;
+    return c;
   },
 
   shadow: function (ctx, x, y, w) {
@@ -2102,7 +2145,7 @@ var G = {
       return;
     }
     switch (h.state) {
-      case 'idle': anim = 'idle'; idx = Math.floor(h.anim * 6) % 5; break;
+      case 'idle': anim = 'idle'; idx = [0, 1, 2, 3, 4, 3, 2, 1][Math.floor(h.anim * 4) % 8]; break;    // a calm breath: 4 frames a second, there and back
       case 'walk':
         anim = h.run ? 'run' : 'walk';
         idx = Math.floor(h.anim * (h.run ? 12 : 10)) % (h.run ? 5 : L.walk); break;
@@ -2291,8 +2334,64 @@ var G = {
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   },
 
+  // The HUD changes far less often than the picture, so it is drawn into two layers (the top band with the hero panels
+  // and the area name, the bottom band with the skill buttons and the boss bar) only when something on it changes;
+  // each frame then copies the two layers. The level banner is drawn live.
+  HUD_TOP: 270, HUD_BOT: 130,
+  hudLayer: function (name, h) {
+    var c = this[name];
+    if (!c) { c = this[name] = document.createElement('canvas'); c.width = W; c.height = h; }
+    return c;
+  },
+  hudKeys: function () {
+    var tick = Math.floor(this.time * 2);       // twice a second anyway (pictures that finished loading, small changes)
+    var top = [tick, this.heroes.length, this.level.name, this.hudWaveText(), Net.isConnected() ? Net.count() : -1, TouchPad.on ? 1 : 0];
+    for (var i = 0; i < this.heroes.length; i++) {
+      var h = this.heroes[i];
+      top.push(h.cls, h.lvl, h.ai ? 1 : 0, h.slot, Math.ceil(h.hp), h.maxhp, Math.floor(h.mp), h.maxmp, Math.round(300 * h.exp / h.next),
+        h.state === 'hurt' || h.state === 'dead' ? 1 : h.hp < h.maxhp * 0.3 ? 2 : 0);
+    }
+    var bot = [tick, Dialog.active ? 1 : 0, TouchPad.on ? 1 : 0, this.players().length], h0 = this.heroes[0];
+    if (h0) {
+      var SK = heroSkills(h0);
+      bot.push(SK.sk1.id, SK.sk2.id, Math.ceil(h0.cd1 / SK.sk1.cd * 60), Math.ceil(h0.cd2 / SK.sk2.cd * 60), h0.mp < SK.sk1.mp ? 1 : 0, h0.mp < SK.sk2.mp ? 1 : 0,
+        h0.potions, Math.ceil(h0.potCd * 60));
+    }
+    var b = this.boss;
+    if (b && b.state !== 'dead' && b.state !== 'enter') bot.push(b.d.name, Math.ceil(Math.max(0, b.hp)), b.maxhp, b.maxmp ? Math.round(b.mp / b.maxmp * 500) : 0, b.state === 'channel' ? 1 : 0);
+    return [top.join(','), bot.join(',')];
+  },
+  hudWaveText: function () {
+    return this.level.town ? Town.objective() : this.level.scroll ? this.scrollText() : this.wave >= 0 ? 'Wave ' + Math.min(this.wave + 1, this.level.waves.length) + ' / ' + this.level.waves.length : '';
+  },
   drawHud: function (ctx) {
+    var k = this.hudKeys(), top = this.hudLayer('_hudTop', this.HUD_TOP), bot = this.hudLayer('_hudBot', this.HUD_BOT);
+    if (k[0] !== this._hudK0) {
+      this._hudK0 = k[0];
+      var tc = top.getContext('2d'); tc.clearRect(0, 0, W, this.HUD_TOP);
+      this.drawHudParts(tc, true, false);
+    }
+    if (k[1] !== this._hudK1) {
+      this._hudK1 = k[1];
+      var bc = bot.getContext('2d'); bc.clearRect(0, 0, W, this.HUD_BOT);
+      bc.save(); bc.translate(0, this.HUD_BOT - H); this.drawHudParts(bc, false, true); bc.restore();
+    }
+    ctx.drawImage(top, 0, 0); ctx.drawImage(bot, 0, H - this.HUD_BOT);
+    // banner
+    if (this.banner) {
+      var bn = this.banner, a = Math.min(1, bn.t * 2, (2.2 - bn.t) * 4);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(50,30,10,0.75)'; ctx.fillRect(0, H / 2 - 70, W, 120);
+      ctx.fillStyle = '#c9a66b'; ctx.fillRect(0, H / 2 - 72, W, 3); ctx.fillRect(0, H / 2 + 49, W, 3);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 54px Georgia, serif';
+      ctx.fillText(bn.title, W / 2, H / 2 + 5);
+      ctx.font = 'italic 24px Georgia, serif'; ctx.fillStyle = '#e8d3a8'; ctx.fillText(bn.sub, W / 2, H / 2 + 38);
+      ctx.globalAlpha = 1;
+    }
+  },
+  drawHudParts: function (ctx, upper, lower) {
     var n = this.heroes.length, two = n > 1, self = this, humans = this.players().length;
+    if (upper) {
     var sc = [1, 1, 0.85, 0.66, 0.52][Math.min(4, n)], step = [0, 0, 410, 318, 252][Math.min(4, n)];
     this.heroes.forEach(function (hh, i) {
       ctx.save();
@@ -2300,10 +2399,9 @@ var G = {
       self.heroPanel(ctx, hh, two);
       ctx.restore();
     });
-    var h = this.heroes[0];
     // area + wave (top right)
     ctx.textAlign = 'right'; ctx.font = 'bold 26px Georgia, serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,15,5,0.85)';
-    var waveTxt = this.level.town ? Town.objective() : this.level.scroll ? this.scrollText() : this.wave >= 0 ? 'Wave ' + Math.min(this.wave + 1, this.level.waves.length) + ' / ' + this.level.waves.length : '';
+    var waveTxt = this.hudWaveText();
     // with three or more panels the area text moves below them when it would run into the last one
     var tw = ctx.measureText(this.level.name).width; ctx.font = '20px Georgia, serif'; tw = Math.max(tw, ctx.measureText(waveTxt).width);
     var panelEnd = two ? (n - 1) * step + 475 * sc : 475, ty = panelEnd + 16 > W - 30 - tw ? Math.round(140 * sc) : 0;
@@ -2315,6 +2413,9 @@ var G = {
     ctx.font = '16px Georgia, serif';
     var pt = on ? '● ' + Net.count() + ' phone' + (Net.count() > 1 ? 's' : '') + ' connected' + (Net.count() < 2 ? ' – a 2nd player can join' : '') : '● No phone – press Menu for the QR code';
     if (!(TouchPad.on && !on)) { ctx.strokeText(pt, W - 30, 104 + ty); ctx.fillStyle = on ? '#7dff9a' : '#ffb36b'; ctx.fillText(pt, W - 30, 104 + ty); }
+    }
+    if (!lower) return;
+    var h = this.heroes[0];
 
     // skills + potions (bottom right), like the phone layout
     if (!Dialog.active && !TouchPad.on && humans < 2) {   // hidden under the conversation box, when touch buttons show the same, and with 2 players
@@ -2344,17 +2445,6 @@ var G = {
       ctx.textAlign = 'right'; ctx.fillStyle = '#fff3d6'; ctx.fillText(Math.ceil(Math.max(0, b.hp)) + ' / ' + b.maxhp, bx + bw - 4, by + 13);
       ctx.font = 'bold 22px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff3d6'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
       ctx.strokeText(b.d.name, bx + bw / 2, by - 14); ctx.fillText(b.d.name, bx + bw / 2, by - 14);
-    }
-    // banner
-    if (this.banner) {
-      var bn = this.banner, a = Math.min(1, bn.t * 2, (2.2 - bn.t) * 4);
-      ctx.globalAlpha = a;
-      ctx.fillStyle = 'rgba(50,30,10,0.75)'; ctx.fillRect(0, H / 2 - 70, W, 120);
-      ctx.fillStyle = '#c9a66b'; ctx.fillRect(0, H / 2 - 72, W, 3); ctx.fillRect(0, H / 2 + 49, W, 3);
-      ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 54px Georgia, serif';
-      ctx.fillText(bn.title, W / 2, H / 2 + 5);
-      ctx.font = 'italic 24px Georgia, serif'; ctx.fillStyle = '#e8d3a8'; ctx.fillText(bn.sub, W / 2, H / 2 + 38);
-      ctx.globalAlpha = 1;
     }
   },
 

@@ -308,7 +308,11 @@
   // ---------------------------------------------------------- loop
   var last = performance.now();
   function frame(now) {
-    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    // 120 Hz (and faster) screens: every second refresh is skipped, so the game runs at 60 frames a second there
+    // (it looks the same and needs half the work); 60 and 90 Hz screens draw every refresh
+    if (now - last < 7.5) { requestAnimationFrame(frame); return; }
+    // the game keeps its real speed down to 15 frames a second (slower devices don't play in slow motion)
+    var dt = Math.min(1 / 15, (now - last) / 1000); last = now;
     Input.update(dt);
     TouchPad.update(dt);
     switch (screen) {

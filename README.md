@@ -51,9 +51,10 @@ also in a saved game: they take back their saved hero.
 | ☰ Menu | Esc / M | Back | Character screen (pause) |
 
 **Air time:** jump and attack — every hit you land in the air lifts your hero a little and holds them up for a moment,
-so you can keep a combo going up there. It works **3 times per jump** (gold diamonds over the hero's head show how many
-are used); then the hero comes down, and landing resets it. A swing that hits several monsters counts once; shots and
-skills count too. Change the number in the menu: Options → **Air time** (Off, 1–5 per jump; remembered on the device).
+so you can keep a combo going up there, **up to 4 hits per jump** (gold diamonds over the hero's head show how many
+are used). An attack in the air that hits nothing — or a hit past the fourth — drops the hero straight down; landing
+resets the count. A swing that hits several monsters counts once; shots and skills count too (a shot that lands while
+the hero is still up catches them again).
 
 USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns. The skill buttons on the phone, the touch controls and the HUD show the icons of the skills you put on them.
 
@@ -221,6 +222,11 @@ and buffs and heals last longer or heal more. Any two learned skills can go on t
   The side-scrolling background is split into 1024-px tiles; only the ones on screen are drawn. Music follows the
   Sound option and pauses with the menu.
 - PeerJS and the QR generator are bundled in `js/lib/` (no CDN needed).
+
+**Phones:** the game is drawn so that phones keep up: the background is scaled once instead of every frame, the
+HUD (hero panels, skill buttons, boss bar) is redrawn only when something on it changes, damage numbers become ready
+images once they have popped, screens faster than 60 Hz draw 60 frames a second, and the game keeps its real speed
+down to 15 frames a second. The picture is the same.
 
 ## Put it online (GitHub Pages)
 
