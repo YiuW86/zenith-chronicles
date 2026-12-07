@@ -125,7 +125,13 @@ var TouchPad = {
     if (b & ~this.b) this.buzz(10);
     this.b = b; this.latch |= b;
   },
-  buzz: function (ms) { if (this.on && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} },
+  // short pulses (under ~25 ms) are too short for many phone motors to spin up, so they are raised to that;
+  // in the Android app the WebView can't vibrate, so the app does it (window.ZCAndroid)
+  buzz: function (ms) {
+    if (!this.on) return;
+    ms = Math.max(25, ms);
+    try { if (window.ZCAndroid) window.ZCAndroid.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+  },
 
   // button cooldowns / potion count, a few times a second
   hudT: 0,

@@ -1034,7 +1034,7 @@ var G = {
       else {
         h.state = 'fall'; h.t = 0; h.fallV = -120; h.fallY = 0; h.inv = 0;
         Sfx.play('die'); this.shake = Math.max(this.shake, 0.2);
-        if (!h.ai) Net.send({ m: 'buzz', ms: 200 }, h.slot);
+        if (!h.ai) { Net.send({ m: 'buzz', ms: 200 }, h.slot); if (h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(200); }
       }
     }
   },
@@ -1328,8 +1328,8 @@ var G = {
     if (crit) this.shake = Math.max(this.shake, 0.18); else this.shake = Math.max(this.shake, 0.07);
     if (!h.ai && this.time - (h.buzzAt || -9) > 0.09) {       // the player feels the hit on their phone / gamepad
       h.buzzAt = this.time;
-      Net.send({ m: 'buzz', ms: crit ? 35 : 18 }, h.slot);
-      if (h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(crit ? 35 : 18);
+      Net.send({ m: 'buzz', ms: crit ? 50 : 30 }, h.slot);
+      if (h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(crit ? 50 : 30);
     }
     if (e.hp <= 0) this.killEnemy(e);
   },
@@ -1429,8 +1429,8 @@ var G = {
     this.text(h.x, h.y - 130, '-' + dmg, '#ff5a5a', 30);
     this.shake = Math.max(this.shake, knockdown ? 0.4 : 0.2);
     Sfx.play('hurt');
-    if (!h.ai) Net.send({ m: 'buzz', ms: knockdown ? 120 : 50 }, h.slot);
-    if (!h.ai && h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(knockdown ? 120 : 50);
+    if (!h.ai) Net.send({ m: 'buzz', ms: knockdown ? 160 : 70 }, h.slot);
+    if (!h.ai && h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(knockdown ? 160 : 70);
     if (h.hp <= 0) {
       h.hp = 0; h.state = 'dead'; h.t = 0; h.anim = 0; h.reviveT = 0;
       if (this.heroes.length > 1 && this.alive().length) this.text(h.x, h.y - 160, CLASSES[h.cls].name + ' is down!', '#ff9a7a', 26, 1.5);

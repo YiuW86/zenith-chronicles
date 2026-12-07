@@ -95,6 +95,11 @@ Rebuild after changing the game: `tools/build_apk.sh` (uses Ubuntu's packaged An
 the packages are listed at the top of the script). It signs with `android/zenith.keystore` — keep that file, because
 Android only installs an update over the app if it's signed with the same key.
 
+**Vibration:** the phone buzzes when your hero lands a hit (stronger on a crit), gets hurt or falls. The app vibrates
+through Android itself (the WebView can't), as game vibration: if it stays still, check Settings → Sound & vibration →
+Vibration & haptics (media / touch vibration on). The phone gamepad page uses the browser's vibration, which works in
+Chrome and other browsers on Android; iPhone browsers don't offer vibration to web pages.
+
 For each release, raise the `?v=` number on the scripts and styles in `index.html` and `controller.html` (it matches the
 app version, e.g. `js/game.js?v=0.10`): browsers — TV browsers especially — then load the new files from GitHub Pages
 instead of an old cached copy.

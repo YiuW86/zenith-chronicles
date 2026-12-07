@@ -1,6 +1,10 @@
 package com.zenith.chronicles;
 
 import android.app.Activity;
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.os.Vibrator;
+import android.webkit.JavascriptInterface;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -19,6 +23,7 @@ import java.io.InputStream;
  * bundled in the APK. The files are served from https://appassets.androidplatform.net/
  * (a reserved local host) so they load like a normal web page, offline.
  * Touch controls are drawn by the game (js/touch.js); TV remotes and gamepads work too.
+ * The WebView has no working navigator.vibrate, so the page vibrates through window.ZCAndroid.vibrate(ms).
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -39,6 +44,7 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "ZCAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
@@ -64,6 +70,18 @@ public class MainActivity extends Activity {
         hideSystemUi();
         if (state != null) web.restoreState(state);
         else web.loadUrl("https://" + HOST + "/index.html?app=1");
+    }
+
+    // the game's hit / hurt buzz; as game vibration (usage GAME), so the system's media-vibration setting applies
+    private class Bridge {
+        private final Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        private final AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build();
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void vibrate(int ms) {
+            if (vib == null || !vib.hasVibrator() || ms <= 0) return;
+            try { vib.vibrate(Math.min(ms, 1000), attrs); } catch (Exception e) { }
+        }
     }
 
     // music: answered with byte ranges, so the player can seek (the boss track jumps to its ending)

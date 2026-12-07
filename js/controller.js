@@ -107,7 +107,8 @@
     b.addEventListener('click', function () { pickHero(b.getAttribute('data-c')); });
   })(hb[hi]);
 
-  function vibrate(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
+  // under ~25 ms many phone motors don't spin up at all, so shorter pulses are raised to that
+  function vibrate(ms) { if (navigator.vibrate) try { navigator.vibrate(Math.max(25, ms)); } catch (e) {} }
 
   // ------------------------------------------------ phone -> TV
   function send(force) {
