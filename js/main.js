@@ -114,6 +114,7 @@
         renderSelect();
       }
     } else if (screen === 'pause' && a[0] === 'cs') CharScreen.tap(a[1]);
+    else if (screen === 'pause' && a[0] === 'opt') CharScreen.tapOpt(+a[1]);
   };
   document.addEventListener('click', function (e) {
     var el = e.target;

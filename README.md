@@ -41,6 +41,16 @@ app, the person holding it is player 1 and a phone that scans the QR code is pla
 
 USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns.
 
+**Your own button layout (phone):** both phone gamepads can be rearranged (`js/padlayout.js`):
+- the phone gamepad page (QR code): tap **✎ Layout** at the top;
+- the on-screen touch controls (the Android app, or the web game on a phone): pause menu → Options →
+  **Edit touch controls**, or hold **☰** for a second.
+
+Then drag the stick and the buttons anywhere, tap one and use − / + to resize it (the touch controls also have − / +
+for how see-through they are), **Reset** for the built-in layout, **✔ Done** to save. The layout is saved on that
+phone (separately for the gamepad page and the touch controls) and adapts to the screen size. The stick works anywhere
+on its side of the screen, so it can be moved to the right and the buttons to the left.
+
 ### Companions (computer-controlled heroes)
 
 The heroes nobody picked still come along and fight, controlled by the game (`js/ai.js`): with one player the other
@@ -72,7 +82,7 @@ the packages are listed at the top of the script). It signs with `android/zenith
 Android only installs an update over the app if it's signed with the same key.
 
 For each release, raise the `?v=` number on the scripts and styles in `index.html` and `controller.html` (it matches the
-app version, e.g. `js/game.js?v=0.9`): browsers — TV browsers especially — then load the new files from GitHub Pages
+app version, e.g. `js/game.js?v=0.10`): browsers — TV browsers especially — then load the new files from GitHub Pages
 instead of an old cached copy.
 
 ## Character screen

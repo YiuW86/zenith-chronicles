@@ -122,6 +122,20 @@
   var touchBtn = {};       // touch id -> button bit
   var menuDown = false;
 
+  // editable layout (✎ Layout): drag / resize the stick and the buttons, saved on this phone (js/padlayout.js)
+  var layout = new PadEditor({ key: 'zc-pad-phone', ids: ['stick', 'b-atk', 'b-dash', 'b-jump', 'b-sk1', 'b-sk2', 'b-pot'],
+    onStart: function () { releaseStick(); touchBtn = {}; menuDown = false; refreshButtons(); } });
+  layout.apply(); window.zcPadLayout = layout;
+  function editLayout(e) { if (e) { e.preventDefault(); e.stopPropagation(); } layout.start(); vibrate(20); }
+  $('layout').addEventListener('touchstart', editLayout, { passive: false });
+  $('layout').addEventListener('click', editLayout);
+  $('layout').addEventListener('mousedown', function (e) { e.stopPropagation(); });
+  // the stick works anywhere on its side of the screen (left by default, or wherever it was moved)
+  function inStickZone(x) {
+    var c = layout.home('stick'), w = window.innerWidth;
+    return c && c.x > w / 2 ? x > w * 0.55 : x < w * 0.45;
+  }
+
   function stickCenter() { var r = stick.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; }
 
   function moveStick(t) {
@@ -153,13 +167,14 @@
 
   function onTouch(e) {
     e.preventDefault();
-    var w = window.innerWidth;
+    if (layout.editing) return;
     for (var i = 0; i < e.changedTouches.length; i++) {
       var t = e.changedTouches[i];
       if (e.type === 'touchstart') {
         if (t.target.id === 'menu') { menuDown = true; continue; }
-        if (t.clientX < w * 0.45 && stickId === null) { stickId = t.identifier; moveStick(t); }
-        else touchBtn[t.identifier] = btnAt(t.clientX, t.clientY);
+        var onBtn = btnAt(t.clientX, t.clientY);
+        if (!onBtn && stickId === null && inStickZone(t.clientX)) { stickId = t.identifier; moveStick(t); }
+        else touchBtn[t.identifier] = onBtn;
       } else if (e.type === 'touchmove') {
         if (t.identifier === stickId) moveStick(t);
         else if (t.identifier in touchBtn) touchBtn[t.identifier] = btnAt(t.clientX, t.clientY); // slide between buttons
@@ -183,17 +198,19 @@
   startEl.addEventListener('click', begin);
   startEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
   // if fullscreen was left (swipe, back gesture), the next touch goes back in
-  pad.addEventListener('touchend', function () { if (!isFullscreen() && !standalone) goFullscreen(); });
+  pad.addEventListener('touchend', function () { if (!isFullscreen() && !standalone && !layout.editing) goFullscreen(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 
   // mouse fallback for testing on a computer
   var mouseDown = false;
   pad.addEventListener('mousedown', function (e) {
+    if (layout.editing) return;
     mouseDown = true;
     if (e.target.id === 'menu') { menuDown = true; refreshButtons(); return; }
-    if (e.clientX < window.innerWidth * 0.45) { stickId = 'm'; moveStick(e); send(); }
-    else { touchBtn.m = btnAt(e.clientX, e.clientY); refreshButtons(); }
+    var onBtn = btnAt(e.clientX, e.clientY);
+    if (!onBtn && inStickZone(e.clientX)) { stickId = 'm'; moveStick(e); send(); }
+    else { touchBtn.m = onBtn; refreshButtons(); }
   });
   window.addEventListener('mousemove', function (e) { if (mouseDown && stickId === 'm') { moveStick(e); send(); } });
   window.addEventListener('mouseup', function () {

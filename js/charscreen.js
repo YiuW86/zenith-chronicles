@@ -200,7 +200,7 @@ var CharScreen = {
   optionsBox: function () {
     var self = this, opts = this.options();
     var list = opts.map(function (o, i) {
-      return '<div class="cs-opt' + (i === self.optSel && self.focus === 'right' ? ' focus' : '') + '">' + o + '</div>';
+      return '<div class="cs-opt' + (i === self.optSel && self.focus === 'right' ? ' focus' : '') + '" data-tap="opt:' + i + '">' + o.t + '</div>';
     }).join('');
     var pair = '<div class="cs-pair"><div class="qr cs-qr" data-qr></div><p>Phone gamepad<br>Room <b data-room-code>' + (Net.roomCode || '').toUpperCase() +
       '</b></p><p class="status' + (Net.isConnected() ? ' ok' : '') + '">' + (Net.isConnected() ? '✔ Connected' : Net.statusText) + '</p></div>';
@@ -208,8 +208,29 @@ var CharScreen = {
   },
 
   options: function () {
-    return ['Sound: ' + (Sfx.on ? 'On' : 'Off'), 'Companions (computer-controlled heroes): ' + (G.companions ? 'On' : 'Off'),
-      G.level && G.level.town ? 'Return to title' : 'Retreat to town', 'Resume game'];
+    var o = [{ id: 'sound', t: 'Sound: ' + (Sfx.on ? 'On' : 'Off') },
+      { id: 'comp', t: 'Companions (computer-controlled heroes): ' + (G.companions ? 'On' : 'Off') }];
+    if (typeof TouchPad !== 'undefined' && TouchPad.on) o.push({ id: 'pad', t: 'Edit touch controls (move / resize the buttons)' });
+    o.push({ id: 'leave', t: G.level && G.level.town ? 'Return to title' : 'Retreat to town' }, { id: 'resume', t: 'Resume game' });
+    return o;
+  },
+  // a tap on an option (touch screens): select it and use it
+  tapOpt: function (i) {
+    if (this.TABS[this.tab] !== 'options' || !this.options()[i]) return;
+    this.focus = 'right'; this.optSel = i; this.useOpt();
+  },
+  useOpt: function () {
+    var id = this.options()[this.optSel].id;
+    Sfx.play('confirm');
+    if (id === 'sound') { Sfx.on = !Sfx.on; if (typeof Music !== 'undefined') Music.setOn(Sfx.on); }
+    else if (id === 'comp') {
+      G.companions = !G.companions; G.syncCompanions();
+      try { localStorage.setItem('zc-comp', G.companions ? 'on' : 'off'); } catch (e) {}
+    }
+    else if (id === 'pad') TouchPad.editLayout();
+    else if (id === 'leave') { this.focus = 'tabs'; if (G.level.town) { if (this.onQuit) this.onQuit(); } else if (this.onTown) this.onTown(); return; }
+    else { this.focus = 'tabs'; if (this.onResume) this.onResume(); return; }
+    this.render();
   },
 
   // ------------------------------------------------------------ input
@@ -243,19 +264,12 @@ var CharScreen = {
         if (nav === 'down') { this.skSel = (this.skSel + 1) % SL; changed = true; }
         if (nav === 'left') { this.focus = 'tabs'; changed = true; }
       } else if (t === 'options') {
-        if (nav === 'up') { this.optSel = (this.optSel + 3) % 4; changed = true; }
-        if (nav === 'down') { this.optSel = (this.optSel + 1) % 4; changed = true; }
+        var NO = this.options().length;
+        if (this.optSel >= NO) this.optSel = NO - 1;
+        if (nav === 'up') { this.optSel = (this.optSel + NO - 1) % NO; changed = true; }
+        if (nav === 'down') { this.optSel = (this.optSel + 1) % NO; changed = true; }
         if (nav === 'left') { this.focus = 'tabs'; changed = true; }
-        if (Input.pressed('atk')) {
-          Sfx.play('confirm');
-          if (this.optSel === 0) { Sfx.on = !Sfx.on; if (typeof Music !== 'undefined') Music.setOn(Sfx.on); changed = true; }
-          else if (this.optSel === 1) {
-            G.companions = !G.companions; G.syncCompanions(); changed = true;
-            try { localStorage.setItem('zc-comp', G.companions ? 'on' : 'off'); } catch (e) {}
-          }
-          else if (this.optSel === 2) { this.focus = 'tabs'; if (G.level.town) { if (this.onQuit) this.onQuit(); } else if (this.onTown) this.onTown(); return; }
-          else { this.focus = 'tabs'; if (this.onResume) this.onResume(); return; }
-        }
+        if (Input.pressed('atk')) { Input.clear(); this.useOpt(); return; }
       }
     }
     if (changed) { Sfx.play('select'); this.render(); }

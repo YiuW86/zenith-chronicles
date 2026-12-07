@@ -1,6 +1,7 @@
 // On-screen touch controls, for playing on a phone or tablet itself (the Android app, or the page on a touch screen).
 // They appear on the first touch (or at once with ?touch=1 / the app) and feed Input like a phone gamepad does.
 // The overlay sits outside the scaled 1280x720 stage so its size follows the real screen.
+// The layout can be changed (pause menu → Options → Edit touch controls, or hold ☰ for a second): js/padlayout.js.
 var TouchPad = {
   on: false, x: 0, y: 0, b: 0, latch: 0,
   stickId: null, btnTouch: {}, el: null,
@@ -35,13 +36,33 @@ var TouchPad = {
       '</div>';
     document.body.appendChild(el);
     var self = this;
+    this.layout = new PadEditor({ key: 'zc-pad-touch', ids: ['t-stick', 't-menu', 't-atk', 't-dash', 't-jump', 't-sk1', 't-sk2', 't-pot'],
+      alphaEl: el, dim: true,
+      onStart: function () { self.releaseAll(); },
+      onEnd: function () { if (self.onEditEnd) self.onEditEnd(); } });
+    this.layout.apply();
     ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (n) {
       el.addEventListener(n, function (e) { self.onTouch(e); }, { passive: false });
     });
   },
 
+  // edit the layout (from the pause menu, or by holding ☰)
+  editLayout: function () { if (this.on) this.layout.start(); },
+  editing: function () { return !!(this.layout && this.layout.editing); },
+  releaseAll: function () {
+    if (this.stickId !== null) this.releaseStick();
+    this.btnTouch = {}; this.holdT = null; this.refresh();
+  },
+  // the stick's side of the screen (left by default; wherever its home place was moved to)
+  inStickZone: function (x, y) {
+    var c = this.layout ? this.layout.home('t-stick') : null, W = window.innerWidth;
+    var left = !c || c.x < W / 2;
+    return (left ? x < W * 0.45 : x > W * 0.55) && y > window.innerHeight * 0.2;
+  },
+
   onTouch: function (e) {
     e.preventDefault();
+    if (this.editing()) return;
     if (typeof Sfx !== 'undefined') Sfx.unlock();
     var stick = document.getElementById('t-stick');
     for (var i = 0; i < e.changedTouches.length; i++) {
@@ -56,7 +77,8 @@ var TouchPad = {
           if (!hit) for (u = 0; u < under.length && !hit; u++) { var pe = under[u].parentNode; if (pe && pe.getAttribute && pe.getAttribute('data-tap')) hit = pe; }
           if (hit && window.zcTap) { window.zcTap(hit.getAttribute('data-tap')); continue; }
         }
-        if (this.stickId === null && t.clientX < window.innerWidth * 0.4 && t.clientY > window.innerHeight * 0.25) {
+        if (onBtn && onBtn.id === 't-menu') this.holdT = { id: t.identifier, at: Date.now() };     // hold ☰: edit the layout
+        if (!onBtn && this.stickId === null && this.inStickZone(t.clientX, t.clientY)) {
           this.stickId = t.identifier;
           // the stick re-centres where the thumb lands (floating stick)
           var r = stick.getBoundingClientRect();
@@ -70,6 +92,7 @@ var TouchPad = {
         else if (t.identifier in this.btnTouch) this.btnTouch[t.identifier] = this.btnAt(t.clientX, t.clientY);
       } else {
         if (t.identifier === this.stickId) this.releaseStick();
+        if (this.holdT && this.holdT.id === t.identifier) this.holdT = null;
         delete this.btnTouch[t.identifier];
       }
     }
@@ -88,6 +111,7 @@ var TouchPad = {
     document.getElementById('t-knob').style.transform = '';
     var s = document.getElementById('t-stick').style;
     s.left = ''; s.top = ''; s.bottom = '';
+    if (this.layout) this.layout.apply();       // back to its home place (the saved layout's, if any)
   },
   btnAt: function (x, y) {
     var el = document.elementFromPoint(x, y);
@@ -106,6 +130,7 @@ var TouchPad = {
   // button cooldowns / potion count, a few times a second
   hudT: 0,
   update: function (dt) {
+    if (this.holdT && Date.now() - this.holdT.at > 900 && !this.editing()) { this.holdT = null; this.buzz(40); this.editLayout(); return; }
     if (!this.on || !G.heroes || !G.heroes.length) return;
     this.hudT -= dt; if (this.hudT > 0) return; this.hudT = 0.1;
     var h = G.heroFor(0) || G.heroes[0]; if (!h) return;

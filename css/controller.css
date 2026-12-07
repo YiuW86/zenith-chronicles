@@ -21,6 +21,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; position: fixed; width: 
 #conn { flex: 1; text-align: center; font-size: 15px; color: #ffb36b; }
 #conn.ok { color: #7dff9a; }
 button.small { font-size: 16px; padding: 6px 16px; }
+#layout { margin-right: 8px; background: #3b2410; color: #ffe2a3; border-color: #8a6236; }
 
 #stick { position: absolute; left: calc(4vw + env(safe-area-inset-left, 0px)); bottom: 6vh; width: 42vh; height: 42vh; max-width: 260px; max-height: 260px; min-width: 150px; min-height: 150px;
   border-radius: 50%; background: url(../assets/ui/ctl_pad.png) center/112% no-repeat; box-shadow: 0 0 0 4px #8a6236, 0 6px 20px rgba(0,0,0,0.6); }
