@@ -32,8 +32,8 @@ app, the person holding it is player 1 and a phone that scans the QR code is pla
 |---|---|---|---|
 | Stick | Arrows / WASD | Arrows | Move (and menu navigation) |
 | ⚔ Sword | J / Enter | OK | Attack (press up to 3× for a combo), talk, confirm |
-| Jump | Space / 1 | Ch+ | Jump – ground attacks, bites and breath pass under the hero |
-| Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, the hero can't be hit while dashing (no cooldown) |
+| Jump | Space / 1 | Ch+ | Jump – the hero leaps up; press again in the air for a **double jump**. Ground attacks, bites and breath pass under a hero in the air |
+| Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, the hero can't be hit while dashing (no cooldown). In the air: one **air dash** per jump, straight ahead at the same height |
 | ❄ Blue | K | Red | Skill 1: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow**, Kael **Shadow Rend** |
 | 🔥 Fire | L | Green | Skill 2: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain**, Kael **Voidbreaker** |
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
@@ -122,7 +122,11 @@ not playable yet.
   bolt volleys along the ground from either side (jump or dash), rising **out of reach** to rain bolts from above on
   glowing marks (dash or move away), a vortex that pulls heroes in, summoned Shades, and the **void blast** — a huge ring
   around him (leave it: jump to another stone, or dash at the last moment) — after which he is **dazed** near the ground
-  and takes extra damage. Below half HP he gets faster. When he falls, the boss loop fades and the track's ending plays.
+  and takes extra damage. Below half HP he gets faster. His **HP (red) and MP (blue)** show at the bottom of the
+  screen: every spell costs MP, and when it runs dry he sinks low to recharge (**strike now!** — hits slow the
+  recharge, and the void spills a potion). He has a lot of HP: the fight lasts **6 minutes or more** with any party
+  (his HP grows with every hero who joins). When he falls, the boss loop fades and the track's ending plays.
+- Jump, double jump (jump again in the air) and air dash (dash while jumping): enough to clear wider gaps.
 - EXP and level-ups, crits, potion drops, combo attacks, two skills.
 
 ## Built for TVs (low memory)
