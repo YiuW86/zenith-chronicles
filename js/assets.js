@@ -60,6 +60,7 @@ var Assets = {
   },
 
   // Draw one frame. Frames are [sx, sy, w, h, anchorX, anchorY]; the anchor sits on (x, y).
+  flash: 0,
   draw: function (ctx, sheetName, anim, index, x, y, flip, scale, alpha) {
     var s = this.sheets[sheetName]; if (!s) return;
     var fr = s.anims[anim]; if (!fr) return;
@@ -69,6 +70,10 @@ var Assets = {
     ctx.translate(x, y);
     ctx.scale(flip ? -scale : scale, scale);
     ctx.drawImage(s.img, f[0], f[1], f[2], f[3], -f[4], -f[5], f[2], f[3]);
+    if (this.flash > 0) {      // hit flash: the sprite drawn again on itself, added (much brighter)
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, this.flash * (alpha === undefined ? 1 : alpha));
+      ctx.drawImage(s.img, f[0], f[1], f[2], f[3], -f[4], -f[5], f[2], f[3]);
+    }
     ctx.restore();
   },
 

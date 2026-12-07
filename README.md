@@ -53,15 +53,18 @@ on its side of the screen, so it can be moved to the right and the buttons to th
 
 ### Companions (computer-controlled heroes)
 
-The heroes nobody picked still come along and fight, controlled by the game (`js/ai.js`): with one player the other
-three heroes are companions, with two players the other two are. A companion uses the same moves as a player — Zen and Kael
+A party is at most **3 heroes**. The free places go to heroes nobody picked, who fight controlled by the game
+(`js/ai.js`): with one player two companions come along, with two players one does; the fourth hero rests in town.
+Two players can never pick the same hero. A companion uses the same moves as a player — Zen and Kael
 close in with combos, Lyra and Aelric keep their distance and shoot — uses its skills on groups and bosses, steps out
 of glowing danger areas, jumps ice spikes and incoming shots, dashes away from wind-ups (not every time), drinks a
 potion when low and follows player 1 around town and between waves. It levels up with the party.
 Its HUD panel has a green frame and "CPU" next to the name.
 
 - Taking over: pick a companion's hero (pad buttons, or ◀ ▶ + ⚔ in the menu) and you swap places — your old hero
-  becomes the companion. A player who joins gets the companion of the hero they choose; one who leaves turns back into a companion.
+  becomes the companion. Pick the resting hero and your old hero rests instead. The other player's hero can't be taken.
+  A player who joins gets the companion of the hero they choose (or another free hero if theirs is taken); one who leaves
+  turns back into a companion.
 - Options → **Companions: On/Off** (remembered on the device). Monsters get a bit more HP for each companion.
 
 ## Android app (APK)
@@ -146,6 +149,13 @@ not playable yet.
   attack hangs the hero in the air for a moment and reaches higher foes; a dash attack slides on with the dash's speed.
   Careful over the void: a hero who lands in a gap mid-attack falls.
 - EXP and level-ups, crits, potion drops, combo attacks, two skills.
+- **Hits you can feel**: every hit freezes the action for a few frames (longer for crits and finishing blows), the
+  monster flashes white and jolts back, sparks and a ring burst where the blow lands, the damage number pops, the screen
+  shakes a little, and the phone gives a short buzz. Controls answer quickly: a press made a moment too early (during a
+  swing, a hit or a freeze) is kept for 0.2 s and comes out as soon as the hero can act, and the next combo hit, a skill,
+  a dash or a jump can follow as soon as a hit has landed.
+- **Boss defeated**: the finishing blow freezes, then the boss goes down in slow motion; the victory screen waits a
+  few seconds so you can watch him fall.
 
 ## Built for TVs (low memory)
 

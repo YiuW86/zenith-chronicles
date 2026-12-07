@@ -52,7 +52,12 @@
   var pick = [{ cls: 'zen', ready: false }, { cls: 'lyra', ready: false }];
   function openSelect() { pick[0].ready = pick[1].ready = false; go('select'); renderSelect(); }
   function cycle(cls, d) { var i = CLASS_ORDER.indexOf(cls); return CLASS_ORDER[(i + d + CLASS_ORDER.length) % CLASS_ORDER.length]; }
+  // the players never pick the same hero: skip the one the other player has
+  function takenBy(slot, cls) { var o = 1 - slot; return (o === 0 || present(1)) && pick[o].cls === cls; }
+  function step(slot, d) { var c = pick[slot].cls; do { c = cycle(c, d); } while (takenBy(slot, c) && c !== pick[slot].cls); pick[slot].cls = c; }
+  function fixPicks() { if (present(1) && pick[1].cls === pick[0].cls) { pick[1].ready = false; step(1, 1); } }
   function renderSelect() {
+    fixPicks();
     var p2 = present(1), box = $('sel-cards');
     if (!box.children.length) {      // one card per hero, built once from CLASSES
       box.innerHTML = CLASS_ORDER.map(function (c) {
@@ -61,6 +66,8 @@
           '<h3>' + C.name + ' <small>' + C.title + '</small></h3><p>' + C.blurb + '</p></div>';
       }).join('');
     }
+    var room = G.PARTY_MAX - (p2 ? 2 : 1), comps = {};      // the free places go to the first heroes nobody picked
+    CLASS_ORDER.forEach(function (c) { if (room > 0 && pick[0].cls !== c && !(p2 && pick[1].cls === c)) { comps[c] = true; room--; } });
     CLASS_ORDER.forEach(function (c) {
       var tags = '', mine = pick[0].cls === c || (p2 && pick[1].cls === c);
       for (var s = 0; s < 2; s++) {
@@ -71,10 +78,10 @@
       card.querySelector('.tags').innerHTML = tags;
       card.classList.toggle('picked', mine);
       var cpu = card.querySelector('.cpu');
-      cpu.textContent = !mine && G.companions ? 'Companion' : '';
-      cpu.style.display = !mine && G.companions ? '' : 'none';
+      cpu.textContent = comps[c] && G.companions ? 'Companion' : '';
+      cpu.style.display = comps[c] && G.companions ? '' : 'none';
     });
-    $('sel-comp').textContent = G.companions ? 'Heroes nobody picks fight at your side, controlled by the game (Options: Companions)'
+    $('sel-comp').textContent = G.companions ? 'Up to 3 heroes fight together: companions controlled by the game fill the free places (Options: Companions)'
       : 'Companions are off: only the heroes you pick take part (Options: Companions)';
     $('sel-p2').innerHTML = p2 ? 'Player 2 is here – ◀▶ to choose, ⚔ when ready'
       : 'Player 2: scan the QR code with a second phone to join <div class="qr sel-qr" data-qr></div><b data-room-code></b>';
@@ -86,7 +93,7 @@
       if (s === 1 && !p2) { pick[1].ready = false; continue; }
       var P = Input.pl[s];
       if (!pick[s].ready && (P.pressed('dash') || (Math.abs(P.x) > 0.5 && !P.navLock))) {
-        pick[s].cls = cycle(pick[s].cls, P.pressed('dash') || P.x > 0 ? 1 : -1); changed = true; Sfx.play('select');
+        step(s, P.pressed('dash') || P.x > 0 ? 1 : -1); changed = true; Sfx.play('select');
       }
       P.navLock = Math.abs(P.x) > 0.5;
       if (P.pressed('atk')) { pick[s].ready = true; changed = true; Sfx.play('confirm'); }
@@ -97,18 +104,19 @@
   }
   Input.onPick = function (slot, cls) {
     if (!CLASSES[cls]) return;
-    if (screen === 'select') { pick[slot].cls = cls; renderSelect(); return; }
+    if (screen === 'select') { if (!takenBy(slot, cls)) pick[slot].cls = cls; renderSelect(); return; }
     var h = G.heroFor(slot);
     if (h && h.cls !== cls && (screen === 'play' || screen === 'pause')) {
       var n = G.playAs(h, cls);
       if (screen === 'pause') { CharScreen.hero = n; CharScreen.view = cls; CharScreen.render(); }
-    } else if (!h) pick[slot].cls = cls;
+    } else if (!h && !G.heroOf(cls, false)) pick[slot].cls = cls;
   };
   // taps (touch screens) and clicks on anything marked data-tap
   window.zcTap = function (what) {
     var a = what.split(':');
     if (screen === 'select') {
-      if (a[0] === 'sel') { pick[0].ready = false; pick[0].cls = cycle(pick[0].cls, +a[1]); Sfx.play('select'); renderSelect(); }
+      if (a[0] === 'sel') { pick[0].ready = false; step(0, +a[1]); Sfx.play('select'); renderSelect(); }
+      if (a[0] === 'pick' && takenBy(0, a[1])) { Sfx.play('select'); return; }       // player 2 has that hero
       if (a[0] === 'pick') {
         pick[0].cls = a[1]; pick[0].ready = true; Sfx.play('confirm');     // tapping a card chooses that hero
         renderSelect();
@@ -171,6 +179,7 @@
     }).join(' · ');
     $('clear-next').textContent = last ? 'Press ⚔ to continue' : 'Press ⚔ to return to Zenithia Town';
     G.lastClear = last;
+    clearWait = 1.0;
     go('clear');
   };
   G.onGameOver = function () { Music.stopBoss(); Music.fadeOut(1.5); go('over'); };
@@ -251,7 +260,8 @@
         if (Input.pressed('menu')) loadTown(exitSpawn(G.levelIndex));
         break;
       case 'clear':
-        if (Input.pressed('atk')) {
+        clearWait -= dt;
+        if (Input.pressed('atk') && clearWait <= 0) {     // a short wait: an attack still being mashed doesn't skip it
           Sfx.play('confirm');
           if (!G.lastClear) loadTown(exitSpawn(G.levelIndex));
           else { Assets.releaseLevel(); go('ending'); }
@@ -267,7 +277,7 @@
     sendHud(dt);
     requestAnimationFrame(frame);
   }
-  var wasConnected = false;
+  var wasConnected = false, clearWait = 0;
 
   // ---------------------------------------------------------- boot
   Input.init();

@@ -53,7 +53,7 @@ var CharScreen = {
   },
   playViewed: function () {
     var me = this.me();
-    if (!this.view || this.view === me.cls) return;
+    if (!this.view || this.view === me.cls || G.heroOf(this.view, false)) return;
     this.hero = G.playAs(me, this.view);
     this.view = this.hero.cls;
     Sfx.play('confirm'); this.render();
@@ -100,8 +100,10 @@ var CharScreen = {
     var me = this.me(), who = h === me ? (G.players().length > 1 ? '  (P' + (h.slot + 1) + ')' : '') : h.preview ? '' : h.ai ? '  (CPU)' : '  (P' + (h.slot + 1) + ')';
     document.querySelector('#pause .cs-name').textContent = C.name + who;
     var play = this.$('cs-play');
-    play.className = 'cs-play' + (h !== me ? ' on' : '') + (this.focus === 'hero' ? ' focus' : '');
-    play.textContent = h === me ? '' : '⚔ Play as ' + C.name + (h.ai ? ' (take over)' : h.preview ? ' (keeps your level)' : '');
+    var other = h !== me && !h.ai && !h.preview;      // the other player's hero: it can't be taken
+    play.className = 'cs-play' + (h !== me ? ' on' : '') + (this.focus === 'hero' ? ' focus' : '') + (other ? ' info' : '');
+    play.textContent = h === me ? '' : other ? 'Player ' + (h.slot + 1) + ' plays ' + C.name
+      : '⚔ Play as ' + C.name + (h.ai ? ' (take over)' : h.preview ? ' (keeps your level)' : '');
     var arrows = document.querySelectorAll('#pause .cs-arrow');
     for (var ai = 0; ai < arrows.length; ai++) arrows[ai].classList.toggle('focus', this.focus === 'hero');
     // name plate
@@ -119,7 +121,7 @@ var CharScreen = {
     this.$('cs-right').innerHTML = html;
     if (t === 'options') { var b = document.querySelector('#cs-right [data-qr]'); if (b) { Net.renderQr(); } }
     this.$('cs-hint').textContent = this.focus === 'hero'
-      ? '◀▶ heroes' + (h !== me ? '\n⚔ play as ' + C.name : '') + '\n▲▼ / Menu: back to tabs'
+      ? '◀▶ heroes' + (h !== me && (h.ai || h.preview) ? '\n⚔ play as ' + C.name : '') + '\n▲▼ / Menu: back to tabs'
       : this.focus === 'tabs'
       ? '▲▼ choose tab' + (t === 'equipment' || t === 'skills' || t === 'options' ? '\n▶ / ⚔ browse' : '') + '\n◀ heroes · Menu: back to the game'
       : '◀▶▲▼ browse' + (t === 'options' ? '\n⚔ select' : '') + '\nMenu: back to tabs';

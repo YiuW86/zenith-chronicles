@@ -227,13 +227,14 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 
 var G = {
   level: null, levelIndex: 0,
-  hero: null, heroes: [], enemies: [], shots: [], fx: [], texts: [], marks: [], drops: [],
+  hero: null, heroes: [], enemies: [], shots: [], fx: [], texts: [], marks: [], drops: [], sparks: [],
   companions: !(window.localStorage && localStorage.getItem('zc-comp') === 'off'),   // computer-controlled allies on/off
   bench: {},     // stats of companions that stepped out (a player took their hero, or companions were switched off)
   wave: 0, waveT: 0, spawnQueue: [], boss: null,
   shake: 0, hitStop: 0, banner: null, time: 0,
   onLevelClear: null, onGameOver: null,
 
+  PARTY_MAX: 3,    // heroes on the field at once (players + companions)
   GRAVITY: 2300, JUMP_V: 820, JUMP_V2: 760,    // jump: about 145 px high, double jump about 125 px more
   camX: 0,        // side-scrolling levels: left edge of the view in the level
   floorX: function (y) {
@@ -343,19 +344,23 @@ var G = {
   },
   players: function () { return this.heroes.filter(function (h) { return !h.ai; }); },
   heroOf: function (cls, ai) { for (var i = 0; i < this.heroes.length; i++) if (this.heroes[i].cls === cls && !!this.heroes[i].ai === ai) return this.heroes[i]; return null; },
-  // keeps one computer-controlled companion for every hero that no player has chosen
+  // the party is at most PARTY_MAX heroes: the players, and computer-controlled companions in the free places
+  // (heroes that no player has chosen; companions already in the party keep their place, the rest rest in town)
   syncCompanions: function () {
     if (!this.level) return;
-    var self = this, taken = {}, have = {}, lvl = 1;
+    var self = this, taken = {}, have = {}, lvl = 1, kept = 0;
     this.players().forEach(function (p) { taken[p.cls] = true; lvl = Math.max(lvl, p.lvl); });
-    for (var i = this.heroes.length - 1; i >= 0; i--) {
+    var room = this.PARTY_MAX - this.players().length;
+    for (var i = 0; i < this.heroes.length; ) {
       var h = this.heroes[i];
-      if (!h.ai) continue;
-      if (!this.companions || taken[h.cls] || have[h.cls]) { this.bench[h.cls] = this.stats(h); this.heroes.splice(i, 1); }
-      else have[h.cls] = true;
+      if (h.ai && (!this.companions || taken[h.cls] || have[h.cls] || kept >= room)) { this.bench[h.cls] = this.stats(h); this.heroes.splice(i, 1); continue; }
+      if (h.ai) { have[h.cls] = true; kept++; }
+      i++;
     }
-    if (this.companions) CLASS_ORDER.forEach(function (c) {
-      if (taken[c] || have[c]) return;
+    var order = (this.nextComp || []).concat(CLASS_ORDER); this.nextComp = null;
+    if (this.companions) order.forEach(function (c) {
+      if (taken[c] || have[c] || kept >= room) return;
+      have[c] = true; kept++;
       var st = self.bench[c] || self.newHero(c, Math.max(1, lvl - 1));
       while (st.lvl < lvl - 1) self.levelUp(st);
       st.ai = true; delete self.bench[c];
@@ -370,6 +375,8 @@ var G = {
   // a player picks another hero: they take over that hero if a companion is playing it (their old hero becomes the companion)
   playAs: function (h, cls) {
     if (!h || h.cls === cls) return h;
+    var other = this.heroOf(cls, false);      // two players never play the same hero
+    if (other) { this.text(h.x, h.y - 150, 'Player ' + (other.slot + 1) + ' plays ' + CLASSES[cls].name, '#ffb07a', 22, 1.2); return h; }
     var a = this.heroOf(cls, true), n;
     if (a) {
       a.ai = false; a.slot = h.slot; a.inp = h.inp; a.brain = null;
@@ -378,13 +385,18 @@ var G = {
       this.addFx('star', a.x, a.y - 60, 1.0, 0.5);
       this.text(a.x, a.y - 150, 'Now playing ' + CLASSES[cls].name, '#ffe27a', 24, 1.2);
       n = a;
-    } else n = this.switchClass(h, cls);
+    } else {         // a hero from the bench: the old one may join as a companion
+      this.bench[h.cls] = this.stats(h); this.bench[h.cls].ai = true;
+      n = this.switchClass(h, cls);
+      this.nextComp = [this.bench[h.cls].cls];
+    }
     this.syncCompanions();
     return n;
   },
   // player 2 drops in (or comes back) next to player 1
   addPlayer: function (slot, stats) {
     if (this.heroFor(slot) || !this.level) return null;
+    if (this.heroOf(stats.cls, false)) { stats = this.newHero(this.freeClass(), stats.lvl); }   // that hero is taken
     var p1 = this.heroes[0], h = this.heroOf(stats.cls, true);
     if (h) {        // the companion playing this hero hands it to the new player
       h.ai = false; h.slot = slot; h.inp = Input.pl[slot]; h.brain = null;
@@ -413,6 +425,12 @@ var G = {
     this.syncCompanions();     // their hero carries on as a companion
     return h;
   },
+  // a hero no player plays (one a companion plays first: the new player takes it over)
+  freeClass: function () {
+    var self = this, free = CLASS_ORDER.filter(function (c) { return !self.heroOf(c, false); });
+    for (var i = 0; i < free.length; i++) if (this.heroOf(free[i], true)) return free[i];
+    return free[0];
+  },
   heroFor: function (slot) { for (var i = 0; i < this.heroes.length; i++) if (!this.heroes[i].ai && this.heroes[i].slot === slot) return this.heroes[i]; return null; },
   alive: function () { return this.heroes.filter(function (h) { return h.state !== 'dead'; }); },
   nearestHero: function (x, y) {
@@ -434,9 +452,9 @@ var G = {
     var f = this.level.floor;
     this.camX = 0; this.scene = null; this.cut = false; this.seg = 0; this.phase = 'walk'; this.goT = 0;
     this.placeAll(statsList, this.level.scroll ? 300 : W / 2, this.level.scroll ? (f.top + f.bot) / 2 : (f.top + f.bot) / 2 + 40, 1);
-    this.enemies = []; this.shots = []; this.fx = []; this.texts = []; this.marks = []; this.drops = [];
+    this.enemies = []; this.shots = []; this.fx = []; this.texts = []; this.marks = []; this.drops = []; this.sparks = [];
     this.wave = -1; this.waveT = 1.2; this.spawnQueue = []; this.boss = null;
-    this.kills = 0; this.time = 0; this.done = false; this.ghosts = []; this.overSent = false;
+    this.kills = 0; this.time = 0; this.done = false; this.bossDown = false; this.slowT = 0; this.hitStop = 0; this.ghosts = []; this.overSent = false;
     this.showBanner(this.level.name, 'Level ' + (i + 1));
     if (typeof Music !== 'undefined') {
       Music.stop();
@@ -502,8 +520,8 @@ var G = {
     this.levelIndex = -1;
     this.level = Town.level;
     this.placeAll(statsList, spawn.x, spawn.y, spawn.face || 1);
-    this.enemies = []; this.shots = []; this.fx = []; this.texts = []; this.marks = []; this.drops = []; this.ghosts = [];
-    this.wave = -1; this.spawnQueue = []; this.boss = null; this.kills = 0; this.time = 0; this.done = true; this.clearT = 0;
+    this.enemies = []; this.shots = []; this.fx = []; this.texts = []; this.marks = []; this.drops = []; this.sparks = []; this.ghosts = [];
+    this.wave = -1; this.spawnQueue = []; this.boss = null; this.kills = 0; this.time = 0; this.done = true; this.clearT = 0; this.bossDown = false; this.slowT = 0;
     this.overSent = false;
     this.showBanner('Zenithia Town', 'A quiet town below the Sky Temple');
     Town.enter();
@@ -531,9 +549,9 @@ var G = {
     var waves = this.level.waves;
     if (this.wave >= waves.length) {
       this.done = true;
-      this.showBanner('Area Cleared!', this.level.name);
+      this.showBanner(this.bossDown ? 'Victory!' : 'Area Cleared!', this.level.name);
       Sfx.play('level');
-      this.clearT = 2.4;
+      this.clearT = this.bossDown ? 5.5 : 2.4;      // after a boss: a few seconds to watch him fall
       return;
     }
     var w = waves[this.wave], q = [];
@@ -772,9 +790,33 @@ var G = {
   },
 
   // ------------------------------------------------------------ hero
+  // Input buffer: a player's attack / skill / dash / jump press is kept for a moment (BUF_T), so a press made a little
+  // too early (during an attack, a hit, a hit-stop freeze) still comes out as soon as the hero can act.
+  // The actions clear their own press when they start (heroAttack, heroSkill1/2, heroDash, the jumps).
+  BUF_KEYS: ['atk', 'sk1', 'sk2', 'dash', 'jump'], BUF_T: 0.2,
+  bufferInput: function () {
+    if (this.cut) return;
+    for (var i = 0; i < this.heroes.length; i++) {
+      var h = this.heroes[i]; if (h.ai || !h.inp) continue;
+      var B = h.buf || (h.buf = {});
+      for (var k = 0; k < this.BUF_KEYS.length; k++) if (h.inp.pressed(this.BUF_KEYS[k])) B[this.BUF_KEYS[k]] = this.BUF_T;
+    }
+  },
+  // the controls the hero's update reads: the real ones, with buffered presses counted as pressed
+  bufInput: function (h) {
+    var P = h.inp, B = h.buf, q = h.bq || (h.bq = { pressed: function (k) { return B[k] > 0 || P.pressed(k); } });
+    q.x = P.x; q.y = P.y; q.held = P.held;
+    return q;
+  },
+  useBuf: function (h, k) { if (h.buf) h.buf[k] = 0; },
+
   // updates this.hero (the caller sets it); its player's controls are h.inp
   updateHero: function (dt) {
     var h = this.hero, P = h.inp, C = CLASSES[h.cls], melee = !!C.melee;
+    if (!h.ai && h.buf && !this.cut) {
+      P = this.bufInput(h);
+      for (var bk in h.buf) h.buf[bk] = Math.max(0, h.buf[bk] - dt);
+    }
     if (this.cut) {                 // cut-scene: nobody takes orders; heroes walk to their marks
       P = this.cutInp || (this.cutInp = new PlayerInput());
       P.held = {}; P.prev = {}; P.x = 0; P.y = 0;
@@ -833,16 +875,16 @@ var G = {
     if (P.pressed('dash') && canDash) { this.heroDash(); free = false; }
     else if (P.pressed('jump')) {
       if (grounded && (free || recover || h.state === 'dash')) {
-        h.state = 'jump'; h.t = 0; h.anim = 0; h.vz = this.JUMP_V; h.z = 0.01; h.jumps = 1; h.airDash = false;
+        h.state = 'jump'; h.t = 0; h.anim = 0; h.vz = this.JUMP_V; h.z = 0.01; h.jumps = 1; h.airDash = false; this.useBuf(h, 'jump');
         h.queued = false; h.queuedSkill = null; Sfx.play('jump'); free = false;
       } else if ((h.state === 'jump' || recover && !grounded) && h.jumps < 2) {
-        h.state = 'jump'; h.anim = 0; h.queued = false; h.queuedSkill = null;
+        h.state = 'jump'; h.anim = 0; h.queued = false; h.queuedSkill = null; this.useBuf(h, 'jump');
         h.vz = this.JUMP_V2; h.jumps = 2; h.t = 0; Sfx.play('jump');
         this.addFx('splash', h.x, h.y - h.z + 10, 0.3, 0.25);
       }
     }
 
-    if (this.level.town && free && P.pressed('atk') && Town.tryTalk()) { Input.clear(); free = false; }
+    if (this.level.town && free && P.pressed('atk') && Town.tryTalk()) { Input.clear(); this.useBuf(h, 'atk'); free = false; }
 
     // attack (and skills) in the air or out of a dash: a dash attack keeps some of the dash's speed
     if ((h.state === 'jump' || h.state === 'dash') && (P.pressed('atk') || P.pressed('sk1') || P.pressed('sk2'))) {
@@ -878,10 +920,10 @@ var G = {
       else if (P.pressed('sk2')) this.heroSkill2();
     } else if (h.state === 'attack') {
       var dur = h.combo === 2 ? 0.38 : 0.28;
-      if (P.pressed('atk') && h.t > dur * 0.3) h.queued = true;
+      if (P.pressed('atk')) { h.queued = true; this.useBuf(h, 'atk'); }
       this.airDrift(h, P, dt);
-      if (P.pressed('sk1')) h.queuedSkill = 'sk1';
-      if (P.pressed('sk2')) h.queuedSkill = 'sk2';
+      if (P.pressed('sk1')) { h.queuedSkill = 'sk1'; this.useBuf(h, 'sk1'); }
+      if (P.pressed('sk2')) { h.queuedSkill = 'sk2'; this.useBuf(h, 'sk2'); }
       if (melee && h.t < dur * 0.5) h.x += h.face * 120 * dt;
       if (!h.hitDone && h.t >= dur * 0.4) {
         h.hitDone = true;
@@ -891,11 +933,11 @@ var G = {
         else if (h.cls === 'kael') this.kaelSwing(h, h.combo, mult);
         else { this.meleeHit(h, 120 + (h.combo === 2 ? 30 : 0), 45, mult, h.combo === 2 ? 260 : 120); Sfx.play('swing'); }
       }
-      if (h.t >= dur) {
-        if (h.queuedSkill) { var s = h.queuedSkill; h.queuedSkill = null; h.state = 'idle'; if (s === 'sk1') this.heroSkill1(); else this.heroSkill2(); }
-        else if (h.queued && h.combo < 2) this.heroAttack(h.combo + 1);
-        else { h.state = h.z > 0 ? 'jump' : 'idle'; h.anim = 0; }
-      }
+      // the next hit or a skill follows as soon as this hit has landed (60% of the swing): no waiting for the recovery
+      var chain = h.hitDone && h.t >= dur * 0.6;
+      if (chain && h.queuedSkill) { var s = h.queuedSkill; h.queuedSkill = null; h.state = 'idle'; if (s === 'sk1') this.heroSkill1(); else this.heroSkill2(); }
+      else if (chain && h.queued && h.combo < 2) this.heroAttack(h.combo + 1);
+      else if (h.t >= dur) { h.state = h.z > 0 ? 'jump' : 'idle'; h.anim = 0; }
     } else if (h.state === 'sk1') {
       this.airDrift(h, P, dt);
       if (!h.hitDone && h.t > 0.12) {
@@ -956,6 +998,7 @@ var G = {
     h.dvx = dx * sp; h.dvy = dy * sp * 0.6;
     if (h.z > 0) { h.airDash = true; h.vz = 0; h.dvy = 0; }     // air dash: straight ahead, holding the height
     h.state = 'dash'; h.t = 0; h.ghostT = 0; h.queued = false; h.queuedSkill = null;
+    this.useBuf(h, 'dash');
     Sfx.play('dash');
   },
 
@@ -967,16 +1010,19 @@ var G = {
   heroAttack: function (c) {
     var h = this.hero;
     h.state = 'attack'; h.combo = c; h.t = 0; h.queued = false; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
+    this.useBuf(h, 'atk');
     if (Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
   },
   heroSkill1: function () {
     var h = this.hero, s = heroSkills(h).sk1;
+    this.useBuf(h, 'sk1');
     if (h.cd1 > 0 || h.mp < s.mp) { this.noMp(h.mp < s.mp); return; }
     h.mp -= s.mp; h.cd1 = s.cd; h.state = 'sk1'; h.t = 0; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
     if (Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
   },
   heroSkill2: function () {
     var h = this.hero, s = heroSkills(h).sk2;
+    this.useBuf(h, 'sk2');
     if (h.cd2 > 0 || h.mp < s.mp) { this.noMp(h.mp < s.mp); return; }
     h.mp -= s.mp; h.cd2 = s.cd; h.state = 'sk2'; h.t = 0; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
     Sfx.play('select');
@@ -1093,7 +1139,40 @@ var G = {
         this.damageEnemy(e, mult, h.face, knock, false); any = true;
       }
     }
-    if (any) this.hitStop = 0.05;
+    if (any) this.stop(0.06);
+  },
+  // freeze the action for a few frames on a hit (stronger for crits and finishing blows); hits close together
+  // (multi-hit skills) freeze only once in a while, so the game never stutters
+  stop: function (t) {
+    if (this.time - (this.stopAt || -9) < 0.14 && t <= this.hitStop) return;
+    this.hitStop = Math.max(this.hitStop, t); this.stopAt = this.time;
+  },
+  // sparks and a flash ring where a hit lands
+  impact: function (x, y, dir, big, color) {
+    var n = big ? 9 : 5;
+    for (var i = 0; i < n; i++) {
+      var a = (dir > 0 ? 0 : Math.PI) + rand(-1.1, 1.1), sp = rand(380, big ? 900 : 650);
+      this.sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7 - 80, life: rand(0.12, 0.24), max: 0.24, c: color || '#fff2c0', w: big ? 4 : 3 });
+    }
+    this.sparks.push({ ring: true, x: x, y: y, life: 0.16, max: 0.16, r: big ? 70 : 46, c: big ? '#ffe27a' : '#ffffff' });
+  },
+  updateSparks: function (dt) {
+    for (var i = this.sparks.length - 1; i >= 0; i--) {
+      var k = this.sparks[i]; k.life -= dt;
+      if (k.life <= 0) { this.sparks.splice(i, 1); continue; }
+      if (!k.ring) { k.x += k.vx * dt; k.y += k.vy * dt; k.vx *= 0.86; k.vy = k.vy * 0.86 + 900 * dt; }
+    }
+  },
+  drawSparks: function (ctx) {
+    if (!this.sparks.length) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (var i = 0; i < this.sparks.length; i++) {
+      var k = this.sparks[i], p = k.life / k.max;
+      ctx.globalAlpha = Math.min(1, p * 1.6); ctx.strokeStyle = k.c;
+      if (k.ring) { ctx.lineWidth = 6 * p + 1; ctx.beginPath(); ctx.ellipse(k.x, k.y, k.r * (1.2 - p * 0.8), k.r * (1.2 - p * 0.8) * 0.75, 0, 0, Math.PI * 2); ctx.stroke(); }
+      else { ctx.lineWidth = k.w * p + 1; ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.vx * 0.035, k.y - k.vy * 0.035); ctx.stroke(); }
+    }
+    ctx.restore();
   },
 
   damageEnemy: function (e, mult, dir, knock, sure) {
@@ -1106,19 +1185,29 @@ var G = {
     if (CLASSES[h.cls].fury && h.hp < h.maxhp * 0.5) mult *= 1.25;     // Kael's Fury
     if (e.dizzy) mult *= 1.3;                                              // a dazed Sorcerer takes more
     var dmg = Math.max(1, Math.round(h.atk * mult * rand(0.9, 1.1) * (crit ? 1.8 : 1) - e.d.def * 0.5));
-    e.hp -= dmg; e.flash = 0.15;
+    e.hp -= dmg; e.flash = 0.16; e.jolt = dir;
     if (e.maxmp && e.state === 'channel') e.mp = Math.max(0, e.mp - 4);     // hits disturb his channelling
     if (!e.d.boss && !e.d.heavy) { e.kx = dir * knock; if (e.state !== 'attack') { e.state = 'hurt'; e.t = 0; } }
     else e.kx = dir * knock * 0.15;
-    this.text(e.x + rand(-15, 15), e.y - this.enemyHeight(e) - 10, (crit ? 'CRIT ' : '') + dmg, crit ? '#ffd23c' : '#ffffff', crit ? 34 : 26);
-    this.addFx('star', e.x + rand(-20, 20), e.y - this.enemyHeight(e) * 0.5, crit ? 0.6 : 0.4, 0.22);
+    var eh = this.enemyHeight(e), hy = e.y - eh * 0.5 - (e.lift || 0);
+    this.text(e.x + rand(-15, 15), e.y - eh - 10 - (e.lift || 0), (crit ? 'CRIT ' : '') + dmg, crit ? '#ffd23c' : '#ffffff', crit ? 36 : 28, 0.8, true);
+    this.addFx('star', e.x + rand(-20, 20), hy, crit ? 0.6 : 0.4, 0.22);
+    this.impact(e.x - dir * Math.min(30, e.d.r * 0.5), hy, dir, crit);
     Sfx.play(crit ? 'crit' : 'hit');
-    if (crit) this.shake = Math.max(this.shake, 0.15);
+    this.stop(crit ? 0.09 : sure ? 0.04 : 0.06);
+    if (crit) this.shake = Math.max(this.shake, 0.18); else this.shake = Math.max(this.shake, 0.07);
+    if (!h.ai && this.time - (h.buzzAt || -9) > 0.09) {       // the player feels the hit on their phone / gamepad
+      h.buzzAt = this.time;
+      Net.send({ m: 'buzz', ms: crit ? 35 : 18 }, h.slot);
+      if (h.slot === 0 && typeof TouchPad !== 'undefined') TouchPad.buzz(crit ? 35 : 18);
+    }
     if (e.hp <= 0) this.killEnemy(e);
   },
 
   killEnemy: function (e) {
     e.hp = 0; e.state = 'dead'; e.t = 0; this.kills++;
+    this.stop(0.1); this.shake = Math.max(this.shake, 0.2);
+    this.impact(e.x, e.y - this.enemyHeight(e) * 0.5 - (e.lift || 0), e.jolt || 1, true, '#ffd27a');
     Sfx.play('die');
     this.gainExp(e.d.exp);
     if (e.type === 'kingslime') {           // the king bursts into slimes
@@ -1128,13 +1217,17 @@ var G = {
       }
       this.shake = 0.5;
     }
-    if (e.d.boss) { this.shake = 0.8; this.boss = null; Sfx.play('boom'); }
+    if (e.d.boss) {     // the finishing blow on a boss: a long freeze, then slow motion while he goes down
+      this.shake = 0.8; this.boss = null; Sfx.play('boom');
+      this.hitStop = 0.3; this.slowT = 1.6; this.bossDown = true;
+      for (var b = 0; b < 3; b++) this.impact(e.x + rand(-60, 60), e.y - this.enemyHeight(e) * rand(0.3, 0.8) - (e.lift || 0), b % 2 ? 1 : -1, true, '#ffd27a');
+    }
     if (e.d.ai === 'sorcerer') {       // the arena falls silent: his shades fade, the music plays its ending
       e.lift = e.lift || 0; e.alpha = 1;
       this.enemies.forEach(function (q) { if (q.type === 'shade' && q.state !== 'dead') { q.state = 'dead'; q.t = 0; } });
       this.marks = []; this.shots = this.shots.filter(function (q) { return q.team !== 'enemy'; });
       this.text(e.x, this.level.floor.top - 300, 'No… the void… was mine…', '#d8b8ff', 28, 2.4);
-      this.phase = 'won'; this.done = true; this.clearT = 5.0;
+      this.phase = 'won'; this.done = true; this.clearT = 7.0;
       this.showBanner('Victory!', 'The Dark Sorcerer is defeated');
       if (typeof Music !== 'undefined') Music.endBoss();
     }
@@ -1560,15 +1653,15 @@ var G = {
     }
     for (var q = this.enemies.length - 1; q >= 0; q--) {
       var en = this.enemies[q];
-      if (en.state === 'dead' && en.t > (en.d.boss ? 2.0 : 0.8)) this.enemies.splice(q, 1);
+      if (en.state === 'dead' && en.t > (en.d.boss ? 3.5 : 0.8)) this.enemies.splice(q, 1);
     }
   },
 
   addFx: function (anim, x, y, scale, life) {
     this.fx.push({ sheet: 'fx', anim: anim, x: x, y: y, vx: 0, vy: 0, life: life, max: life, scale: scale });
   },
-  text: function (x, y, s, color, size, life) {
-    this.texts.push({ x: x, y: y, s: s, color: color, size: size || 24, life: life || 0.9, max: life || 0.9 });
+  text: function (x, y, s, color, size, life, pop) {
+    this.texts.push({ x: x, y: y, s: s, color: color, size: size || 24, life: life || 0.9, max: life || 0.9, pop: pop });
   },
 
   // light separation so monsters don't stack on one spot
@@ -1589,7 +1682,10 @@ var G = {
     this.time += dt;
     if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
     this.shake = Math.max(0, this.shake - dt);
-    if (this.hitStop > 0) { this.hitStop -= dt; return; }
+    this.bufferInput();
+    if (this.hitStop > 0) { this.hitStop -= dt; this.updateSparks(dt); return; }
+    this.updateSparks(dt);
+    if (this.slowT > 0) { this.slowT -= dt; dt *= 0.35 + 0.65 * Math.max(0, 1 - this.slowT / 1.6) * Math.max(0, 1 - this.slowT / 1.6); }
     for (var hi = 0; hi < this.heroes.length; hi++) { this.hero = this.heroes[hi]; this.updateHero(dt); }
     for (var i = 0; i < this.enemies.length; i++) this.updateEnemy(this.enemies[i], dt);
     this.separate();
@@ -1716,12 +1812,15 @@ var G = {
       var x = this.fx[f], fi = x.frames ? Math.min(x.frames - 1, Math.floor((1 - x.life / x.max) * x.frames)) : 0;
       Assets.draw(ctx, x.sheet, x.anim, fi, x.x, x.y, x.flip, x.scale, x.frames ? Math.min(1, x.life / x.max * 4) : Math.min(1, x.life / x.max * 1.5));
     }
+    this.drawSparks(ctx);
     // floating text
     ctx.textAlign = 'center';
     for (var t = 0; t < this.texts.length; t++) {
       var tx = this.texts[t];
       ctx.globalAlpha = Math.min(1, tx.life / tx.max * 2);
-      ctx.font = 'bold ' + tx.size + 'px Georgia, serif';
+      // damage numbers pop: they start big and settle within a tenth of a second
+      var tsz = tx.pop ? Math.round(tx.size * (1 + 0.7 * Math.max(0, 1 - (tx.max - tx.life) / 0.1))) : tx.size;
+      ctx.font = 'bold ' + tsz + 'px Georgia, serif';
       ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,15,5,0.9)';
       ctx.strokeText(tx.s, tx.x, tx.y); ctx.fillStyle = tx.color; ctx.fillText(tx.s, tx.x, tx.y);
     }
@@ -1785,12 +1884,21 @@ var G = {
     }
   },
 
+  // a hit enemy lights up white and jolts back for a moment
   drawEnemy: function (ctx, e) {
+    if (!(e.flash > 0) || e.state === 'dead') { this.drawEnemyBody(ctx, e); return; }
+    var p = e.flash / 0.16;
+    ctx.save(); ctx.translate((e.jolt || 0) * 7 * p + rand(-2, 2) * p, 0);
+    Assets.flash = 0.85 * p;
+    this.drawEnemyBody(ctx, e);
+    Assets.flash = 0;
+    ctx.restore();
+  },
+  drawEnemyBody: function (ctx, e) {
     var d = e.d, s = this.depthScale(e.y) * d.scale, alpha = 1;
-    if (e.state === 'dead') alpha = 1 - e.t / (d.boss ? 2.0 : 0.8);
+    if (e.state === 'dead') alpha = 1 - e.t / (d.boss ? 3.5 : 0.8);
     if (e.state === 'enter') alpha = Math.min(1, e.t * 3 + 0.3);
     if (d.ghost) alpha *= 0.55 + 0.3 * Math.sin(e.anim * 3);
-    if (e.flash > 0 && Math.floor(e.flash * 40) % 2) alpha *= 0.35;
     var y = e.y, flip;
 
     if (d.ai === 'sorcerer') {
