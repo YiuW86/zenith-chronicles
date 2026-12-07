@@ -71,6 +71,10 @@ Rebuild after changing the game: `tools/build_apk.sh` (uses Ubuntu's packaged An
 the packages are listed at the top of the script). It signs with `android/zenith.keystore` — keep that file, because
 Android only installs an update over the app if it's signed with the same key.
 
+For each release, raise the `?v=` number on the scripts and styles in `index.html` and `controller.html` (it matches the
+app version, e.g. `js/game.js?v=0.9`): browsers — TV browsers especially — then load the new files from GitHub Pages
+instead of an old cached copy.
+
 ## Character screen
 
 The Menu button pauses and opens Zen's character screen: art, name plate with level and EXP,
