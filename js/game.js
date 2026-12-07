@@ -95,7 +95,7 @@ var MOBS = {
   brute:    { name: 'Skull Brute', sheet: 'brute',    full: true, face: 1, hp: 820, atk: 80, def: 26, spd: 64,  exp: 140, scale: 1.25, r: 60, ai: 'hybrid', heavy: true, mshot: true },
   eyeorb:   { name: 'Void Eye',   sheet: 'eyeorb',    full: true, face: 1, hp: 260, atk: 50, def: 14, spd: 72,  exp: 50, scale: 1.0, r: 40, ai: 'beam', lift: 24 },
   // the Dark Sorcerer: floats, teleports to either side or high above the heroes (out of reach up there)
-  sorcerer: { name: 'The Dark Sorcerer', sheet: 'sorcerer', face: 1, hp: 80000, atk: 84, def: 22, spd: 150, exp: 1600, scale: 1.05, r: 80, ai: 'sorcerer', boss: true, mp: 300 },
+  sorcerer: { name: 'The Dark Sorcerer', sheet: 'sorcerer', face: 1, hp: 26700, atk: 84, def: 22, spd: 150, exp: 1600, scale: 1.05, r: 80, ai: 'sorcerer', boss: true, mp: 300 },
   shade:    { name: 'Shade', sheet: 'sorcerer', img: 'shade', face: 1, hp: 170, atk: 42, def: 6, spd: 165, exp: 26, scale: 1.45, r: 34, ai: 'fly', ghost: true }
 };
 
@@ -265,9 +265,10 @@ var G = {
     return null;
   },
   // out of the heroes' reach (the Sorcerer high in the air or fading away) or not targetable at all
-  hittable: function (e) {
+  // z: how high the attacker is (a hero jumping reaches him higher up)
+  hittable: function (e, z) {
     if (e.state === 'dead' || e.state === 'enter') return false;
-    if (e.d.ai === 'sorcerer') return (e.lift || 0) < 150 && (e.alpha === undefined || e.alpha > 0.5);
+    if (e.d.ai === 'sorcerer') return (e.lift || 0) < 150 + (z || 0) && (e.alpha === undefined || e.alpha > 0.5);
     return true;
   },
   depthScale: function (y) {
@@ -590,7 +591,7 @@ var G = {
       }
       if (sc.t > 2.3 && !this.boss) {
         var n = this.players().length + (this.heroes.length - this.players().length) * 0.75, d = MOBS.sorcerer;
-        var hp = Math.round(d.hp * (1 + (n - 1) * 1.3));    // a long fight (6+ minutes) whatever the party: each extra hero adds about as much HP as he deals
+        var hp = Math.round(d.hp * (1 + (n - 1) * 1.3));    // a long fight whatever the party: each extra hero adds about as much HP as he deals
         var e = { type: 'sorcerer', d: d, hp: hp, maxhp: hp, x: bx, y: by, face: -1, state: 'float', t: 0, anim: 0, flash: 0, kx: 0, cd: 1.6,
           hitDone: false, lift: 430, hover: 110, alpha: 0, summonT: 10, mp: d.mp, maxmp: d.mp };
         this.boss = e; this.enemies.push(e);
@@ -787,12 +788,14 @@ var G = {
     if (h.state !== 'dead') h.mp = Math.min(h.maxmp, h.mp + C.regen * dt);
     // height above the ground: jumps and double jumps rise and fall back (gravity pauses during an air dash)
     if ((h.z > 0 || h.vz > 0) && h.state !== 'dash' && h.state !== 'fall') {
-      h.vz -= this.GRAVITY * dt; h.z += h.vz * dt;
+      var hang = (h.state === 'attack' || h.state === 'sk1' || h.state === 'sk2') && h.vz < 0 ? 0.45 : 1;   // attacking in the air: a short hang
+      h.vz -= this.GRAVITY * hang * dt; h.z += h.vz * dt;
       if (h.z <= 0) {
         h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false;
         if (h.state === 'jump') { h.state = 'idle'; h.anim = 0; this.addFx('splash', h.x, h.y + 4, 0.35, 0.25); }
       }
     }
+    if (h.z > 0 && (h.state === 'idle' || h.state === 'walk')) { h.state = 'jump'; h.anim = 0; }
     h.air = h.z > 24;      // airborne: ground attacks pass underneath
 
     var free = h.state === 'idle' || h.state === 'walk';
@@ -832,7 +835,8 @@ var G = {
       if (grounded && (free || recover || h.state === 'dash')) {
         h.state = 'jump'; h.t = 0; h.anim = 0; h.vz = this.JUMP_V; h.z = 0.01; h.jumps = 1; h.airDash = false;
         h.queued = false; h.queuedSkill = null; Sfx.play('jump'); free = false;
-      } else if (h.state === 'jump' && h.jumps < 2) {
+      } else if ((h.state === 'jump' || recover && !grounded) && h.jumps < 2) {
+        h.state = 'jump'; h.anim = 0; h.queued = false; h.queuedSkill = null;
         h.vz = this.JUMP_V2; h.jumps = 2; h.t = 0; Sfx.play('jump');
         this.addFx('splash', h.x, h.y - h.z + 10, 0.3, 0.25);
       }
@@ -840,6 +844,13 @@ var G = {
 
     if (this.level.town && free && P.pressed('atk') && Town.tryTalk()) { Input.clear(); free = false; }
 
+    // attack (and skills) in the air or out of a dash: a dash attack keeps some of the dash's speed
+    if ((h.state === 'jump' || h.state === 'dash') && (P.pressed('atk') || P.pressed('sk1') || P.pressed('sk2'))) {
+      var wasDash = h.state === 'dash';
+      if (wasDash && h.z > 0) h.airDash = true;
+      if (P.pressed('atk')) this.heroAttack(0); else if (P.pressed('sk1')) this.heroSkill1(); else this.heroSkill2();
+      if (h.state !== 'jump' && h.state !== 'dash') { h.slide = wasDash ? h.dvx * 0.5 : 0; h.airAtk = true; if (wasDash) h.vz = Math.max(h.vz, 0); }
+    }
     if (h.state === 'dash') {
       h.x += h.dvx * dt; h.y += h.dvy * dt;
       h.ghostT = (h.ghostT || 0) - dt;
@@ -868,6 +879,7 @@ var G = {
     } else if (h.state === 'attack') {
       var dur = h.combo === 2 ? 0.38 : 0.28;
       if (P.pressed('atk') && h.t > dur * 0.3) h.queued = true;
+      this.airDrift(h, P, dt);
       if (P.pressed('sk1')) h.queuedSkill = 'sk1';
       if (P.pressed('sk2')) h.queuedSkill = 'sk2';
       if (melee && h.t < dur * 0.5) h.x += h.face * 120 * dt;
@@ -882,9 +894,10 @@ var G = {
       if (h.t >= dur) {
         if (h.queuedSkill) { var s = h.queuedSkill; h.queuedSkill = null; h.state = 'idle'; if (s === 'sk1') this.heroSkill1(); else this.heroSkill2(); }
         else if (h.queued && h.combo < 2) this.heroAttack(h.combo + 1);
-        else { h.state = 'idle'; h.anim = 0; }
+        else { h.state = h.z > 0 ? 'jump' : 'idle'; h.anim = 0; }
       }
     } else if (h.state === 'sk1') {
+      this.airDrift(h, P, dt);
       if (!h.hitDone && h.t > 0.12) {
         h.hitDone = true;
         if (h.cls === 'lyra') {
@@ -908,13 +921,14 @@ var G = {
           Sfx.play('slash');
         }
       }
-      if (h.t > 0.35) { h.state = 'idle'; h.anim = 0; }
+      if (h.t > 0.35) { h.state = h.z > 0 ? 'jump' : 'idle'; h.anim = 0; }
     } else if (h.state === 'sk2') {
+      this.airDrift(h, P, dt);
       if (!h.hitDone && h.t > 0.28) {
         h.hitDone = true;
         if (h.cls === 'lyra') this.crystalStorm(h); else if (h.cls === 'aelric') this.arrowRain(h); else if (h.cls === 'kael') this.voidbreaker(h); else this.flameBurst(h);
       }
-      if (h.t > 0.65) { h.state = 'idle'; h.anim = 0; }
+      if (h.t > 0.65) { h.state = h.z > 0 ? 'jump' : 'idle'; h.anim = 0; }
     } else if (h.state === 'hurt') {
       h.x += h.kx * dt; h.kx *= 0.88;
       if (h.t > (h.down ? 0.9 : 0.32)) { h.state = 'idle'; h.anim = 0; }
@@ -923,7 +937,8 @@ var G = {
     // floating islands: walking, dashing or landing a jump over the void means falling.
     // Attack lunges, being knocked back (and a companion's misstep) stop at the edge instead.
     if (this.level.islands && !(h.z > 0) && this.islandAt(h.x) < 0) {
-      if (!(h.state === 'walk' || h.state === 'idle' || h.state === 'dash') || h.ai || this.cut) { var k = this.islandAt(h.px, 40); h.x = this.safeX(h.x, k >= 0 ? k : undefined); h.kx = 0; }
+      var airAtk = (h.state === 'attack' || h.state === 'sk1' || h.state === 'sk2') && h.airAtk;
+      if (!(h.state === 'walk' || h.state === 'idle' || h.state === 'dash' || airAtk) || h.ai || this.cut) { var k = this.islandAt(h.px, 40); h.x = this.safeX(h.x, k >= 0 ? k : undefined); h.kx = 0; }
       else {
         h.state = 'fall'; h.t = 0; h.fallV = -120; h.fallY = 0; h.inv = 0;
         Sfx.play('die'); this.shake = Math.max(this.shake, 0.2);
@@ -944,21 +959,26 @@ var G = {
     Sfx.play('dash');
   },
 
+  // while attacking: steer a little in the air, and slide on after a dash attack
+  airDrift: function (h, P, dt) {
+    if (h.slide) { h.x += h.slide * dt; h.slide *= Math.pow(0.02, dt); if (Math.abs(h.slide) < 20) h.slide = 0; }
+    if (h.z > 0) h.x += P.x * 230 * (h.spd / 110) * dt;      // nearly the jump speed: attacking mid-jump keeps the momentum
+  },
   heroAttack: function (c) {
     var h = this.hero;
-    h.state = 'attack'; h.combo = c; h.t = 0; h.queued = false; h.hitDone = false;
+    h.state = 'attack'; h.combo = c; h.t = 0; h.queued = false; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
     if (Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
   },
   heroSkill1: function () {
     var h = this.hero, s = heroSkills(h).sk1;
     if (h.cd1 > 0 || h.mp < s.mp) { this.noMp(h.mp < s.mp); return; }
-    h.mp -= s.mp; h.cd1 = s.cd; h.state = 'sk1'; h.t = 0; h.hitDone = false;
+    h.mp -= s.mp; h.cd1 = s.cd; h.state = 'sk1'; h.t = 0; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
     if (Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
   },
   heroSkill2: function () {
     var h = this.hero, s = heroSkills(h).sk2;
     if (h.cd2 > 0 || h.mp < s.mp) { this.noMp(h.mp < s.mp); return; }
-    h.mp -= s.mp; h.cd2 = s.cd; h.state = 'sk2'; h.t = 0; h.hitDone = false;
+    h.mp -= s.mp; h.cd2 = s.cd; h.state = 'sk2'; h.t = 0; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
     Sfx.play('select');
   },
   // Lyra's staff: magic bolts; the third hit of the combo is a wide piercing arc
@@ -1066,7 +1086,7 @@ var G = {
       var e = this.enemies[i]; if (e.state === 'dead' || e.state === 'enter') continue;
       var dx = (e.x - h.x) * h.face, dy = Math.abs(e.y - h.y);
       if (dx > -30 && dx < range + e.d.r && dy < depth + e.d.r * 0.35) {
-        if (!this.hittable(e)) {
+        if (!this.hittable(e, h.z)) {
           if (e.d.boss && (!this.highT || this.time - this.highT > 1.2)) { this.highT = this.time; this.text(e.x, h.y - 170, 'Out of reach!', '#d8b8ff', 22); }
           continue;
         }
@@ -1425,6 +1445,7 @@ var G = {
     for (var i = this.shots.length - 1; i >= 0; i--) {
       var s = this.shots[i];
       s.x += s.vx * dt; s.y += (s.vy || 0) * dt; s.life -= dt;
+      if (s.z0 === undefined) s.z0 = s.team === 'hero' && !s.area && s.owner && s.owner.z > 0 ? s.owner.z : 0;   // fired in the air: flies at that height
       if (s.team === 'hero') {
         this.hero = hs.indexOf(s.owner) >= 0 ? s.owner : hs[0];   // damage uses the caster's stats
         if (s.area) {
@@ -1448,7 +1469,7 @@ var G = {
           if (s.kind === 'gale' && (s.trail -= dt) <= 0) { s.trail = 0.05; this.fx.push({ sheet: 'aelric_fx', anim: 'leaves', x: s.x, y: s.y - 30, vx: -s.vx * 0.1, vy: rand(-30, 30), life: 0.3, max: 0.3, scale: 0.35 }); }
           for (var j = 0; j < this.enemies.length; j++) {
             var e = this.enemies[j];
-            if (!this.hittable(e) || s.hit.indexOf(e) >= 0) continue;
+            if (!this.hittable(e, s.z0) || s.hit.indexOf(e) >= 0) continue;
             if (Math.abs(e.x - s.x) < 50 + e.d.r * 0.6 && Math.abs(e.y - s.y) < 50 + e.d.r * 0.3) {
               var single = s.kind === 'orb' || s.kind === 'harrow';
               s.hit.push(e); this.damageEnemy(e, s.dmg, s.vx > 0 ? 1 : -1, single ? 90 : 200, !single);
@@ -1634,7 +1655,8 @@ var G = {
     }
     // shots
     for (var s = 0; s < this.shots.length; s++) {
-      var sh = this.shots[s];
+      var sh = this.shots[s], zo = sh.z0 || 0;
+      if (zo) { ctx.save(); ctx.translate(0, -zo); }
       var fade = Math.min(1, sh.life * 3);
       if (sh.kind === 'crescent') Assets.draw(ctx, 'fx', 'crescent', 0, sh.x, sh.y - 20, sh.vx < 0, sh.scale, fade);
       else if (sh.kind === 'orb') Assets.draw(ctx, 'lyra_fx', 'orb', 0, sh.x, sh.y - 62, false, sh.scale, fade);
@@ -1687,6 +1709,7 @@ var G = {
         ctx.moveTo(sh.x - Math.sign(sh.vx) * 30, sh.y - 55); ctx.lineTo(sh.x, sh.y - 55); ctx.stroke();
         ctx.fillStyle = '#9aa'; ctx.beginPath(); ctx.arc(sh.x, sh.y - 55, 5, 0, 7); ctx.fill();
       }
+      if (zo) ctx.restore();
     }
     // effects
     for (var f = 0; f < this.fx.length; f++) {
@@ -1749,7 +1772,10 @@ var G = {
       case 'jump': anim = 'jump'; idx = h.vz > 380 ? 1 : h.vz > 0 ? 2 : h.vz > -380 ? 3 : 4; break;
       case 'dash': anim = 'run'; idx = 2; break;
     }
-    if (h.z > 0) { ctx.globalAlpha = 0.8; this.shadow(ctx, h.x, h.y, 34 * s * Math.max(0.45, 1 - h.z / 320)); ctx.globalAlpha = 1; }
+    if (h.z > 0) {        // in the air: a dark shadow stays on the ground under the hero
+      var sw = 36 * s * Math.max(0.45, 1 - h.z / 320);
+      ctx.fillStyle = 'rgba(20,12,30,0.45)'; ctx.beginPath(); ctx.ellipse(h.x, h.y, sw, sw * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    }
     Assets.draw(ctx, sheet, anim, idx, h.x, h.y - (h.z || 0), h.face < 0, s, h.state === 'dead' && this.heroes.length > 1 ? 0.75 : 1);
     if (h.state === 'dead' && this.heroes.length > 1 && this.alive().length) {   // revive countdown
       var left = Math.max(0, 8 - (h.reviveT || 0));
