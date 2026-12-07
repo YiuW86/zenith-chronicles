@@ -50,6 +50,11 @@ also in a saved game: they take back their saved hero.
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
 | ☰ Menu | Esc / M | Back | Character screen (pause) |
 
+**Air time:** jump and attack — every hit you land in the air lifts your hero a little and holds them up for a moment,
+so you can keep a combo going up there. It works **3 times per jump** (gold diamonds over the hero's head show how many
+are used); then the hero comes down, and landing resets it. A swing that hits several monsters counts once; shots and
+skills count too. Change the number in the menu: Options → **Air time** (Off, 1–5 per jump; remembered on the device).
+
 USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns. The skill buttons on the phone, the touch controls and the HUD show the icons of the skills you put on them.
 
 **Your own button layout (phone):** both phone gamepads can be rearranged (`js/padlayout.js`):

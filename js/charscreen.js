@@ -286,7 +286,8 @@ var CharScreen = {
 
   options: function () {
     var o = [{ id: 'sound', t: 'Sound: ' + (Sfx.on ? 'On' : 'Off') },
-      { id: 'comp', t: 'Companions (computer-controlled heroes): ' + (G.companions ? 'On' : 'Off') }];
+      { id: 'comp', t: 'Companions (computer-controlled heroes): ' + (G.companions ? 'On' : 'Off') },
+      { id: 'air', t: 'Air time (hits in the air that hold you up): ' + (G.AIR_HITS ? G.AIR_HITS + ' per jump' : 'Off') }];
     if (typeof TouchPad !== 'undefined' && TouchPad.on) o.push({ id: 'pad', t: 'Edit touch controls (move / resize the buttons)' });
     o.push({ id: 'leave', t: G.level && G.level.town ? 'Return to title' : 'Retreat to town' }, { id: 'resume', t: 'Resume game' });
     return o;
@@ -303,6 +304,10 @@ var CharScreen = {
     else if (id === 'comp') {
       G.companions = !G.companions; G.syncCompanions();
       try { localStorage.setItem('zc-comp', G.companions ? 'on' : 'off'); } catch (e) {}
+    }
+    else if (id === 'air') {
+      G.AIR_HITS = (G.AIR_HITS + 1) % 6;      // Off, 1 … 5
+      try { localStorage.setItem('zc-air', String(G.AIR_HITS)); } catch (e) {}
     }
     else if (id === 'pad') TouchPad.editLayout();
     else if (id === 'leave') { this.focus = 'tabs'; if (G.level.town) { if (this.onQuit) this.onQuit(); } else if (this.onTown) this.onTown(); return; }

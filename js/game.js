@@ -245,7 +245,11 @@ var G = {
   shake: 0, hitStop: 0, banner: null, time: 0,
   onLevelClear: null, onGameOver: null,
 
-  PARTY_MAX: 3,    // heroes on the field at once (players + companions)
+  PARTY_MAX: 3,
+  // air time: a hit landed in the air lifts the hero a little and holds them up for a moment, up to AIR_HITS times
+  // before they touch the ground again (Options; 0 = off)
+  AIR_HITS: (function () { var v = window.localStorage && localStorage.getItem('zc-air'); return v !== null && v !== undefined && v !== '' && !isNaN(+v) ? +v : 3; })(),
+  AIR_POP: 300, AIR_HOLD: 0.35,    // heroes on the field at once (players + companions)
   GRAVITY: 2300, JUMP_V: 820, JUMP_V2: 760,    // jump: about 145 px high, double jump about 125 px more
   camX: 0,        // side-scrolling levels: left edge of the view in the level
   floorX: function (y) {
@@ -380,7 +384,7 @@ var G = {
   },
   resetHero: function (h) {
     h.state = 'idle'; h.t = 0; h.anim = 0; h.inv = 0; h.combo = 0; h.queued = false; h.hitDone = false; h.air = false;
-    h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false;
+    h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false; h.airHits = 0; h.hoverT = 0;
     h.cd1 = h.cd2 = h.potCd = 0; h.reviveT = 0; h.buffs = {};
   },
   // stats -> a hero standing at x, y for player `slot`
@@ -906,9 +910,10 @@ var G = {
     // height above the ground: jumps and double jumps rise and fall back (gravity pauses during an air dash)
     if ((h.z > 0 || h.vz > 0) && h.state !== 'dash' && h.state !== 'fall') {
       var hang = (h.state === 'attack' || h.state === 'sk1' || h.state === 'sk2') && h.vz < 0 ? 0.45 : 1;   // attacking in the air: a short hang
+      if (h.hoverT > 0) { h.hoverT -= dt; if (h.vz < 0) { hang = 0.1; h.vz = Math.max(h.vz, -60); } }      // air time after a hit: held up
       h.vz -= this.GRAVITY * hang * dt; h.z += h.vz * dt;
       if (h.z <= 0) {
-        h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false;
+        h.z = 0; h.vz = 0; h.jumps = 0; h.airDash = false; h.airHits = 0; h.hoverT = 0;
         if (h.state === 'jump') { h.state = 'idle'; h.anim = 0; this.addFx('splash', h.x, h.y + 4, 0.35, 0.25); }
       }
     }
@@ -1059,7 +1064,7 @@ var G = {
   },
   heroAttack: function (c) {
     var h = this.hero;
-    h.state = 'attack'; h.combo = c; h.t = 0; h.queued = false; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
+    h.state = 'attack'; h.combo = c; h.t = 0; h.queued = false; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0; h.actAt = this.time;
     this.useBuf(h, 'atk');
     if (Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
   },
@@ -1073,7 +1078,7 @@ var G = {
     if (s.hp && h.hp <= h.maxhp * s.hp + 1) { if (!h.ai) this.text(h.x, h.y - 140, 'Not enough HP', '#ff9a7a', 18); return; }
     h.mp -= s.mp; h[cdk] = s.cd;
     if (s.hp) { h.hp -= Math.round(h.maxhp * s.hp); this.text(h.x, h.y - 130, '-' + Math.round(h.maxhp * s.hp), '#c070ff', 22); }
-    h.state = s.kind; h.casting = id; h.t = 0; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0;
+    h.state = s.kind; h.casting = id; h.t = 0; h.hitDone = false; h.slide = 0; h.airAtk = h.z > 0; h.actAt = this.time;
     if (s.kind === 'sk1' && Math.abs(h.inp.x) > 0.3) h.face = h.inp.x > 0 ? 1 : -1;
     if (s.kind === 'sk2') Sfx.play('select');
   },
@@ -1301,6 +1306,16 @@ var G = {
     ctx.restore();
   },
 
+  // a hit landed in the air (by a swing, or a shot / skill from the last 0.6 s): a small lift and a moment held up.
+  // One swing hitting several foes counts once; at most AIR_HITS per time in the air.
+  airTime: function (h) {
+    if (!(h.z > 0) || h.state === 'dead' || h.state === 'hurt' || h.state === 'fall' || h.state === 'dash') return;
+    if (this.time - (h.actAt === undefined ? -9 : h.actAt) > 0.6 || this.time - (h.airHitAt === undefined ? -9 : h.airHitAt) < 0.15) return;
+    if ((h.airHits || 0) >= this.AIR_HITS) return;
+    h.airHits = (h.airHits || 0) + 1; h.airHitAt = this.time;
+    h.vz = Math.max(h.vz, this.AIR_POP); h.hoverT = this.AIR_HOLD;
+    this.addFx('splash', h.x, h.y - h.z + 10, 0.3, 0.2);
+  },
   damageEnemy: function (e, mult, dir, knock, sure) {
     var h = this.hero;
     if (!sure && Math.random() > h.acc) {   // ACC: plain sword swings can miss
@@ -1326,6 +1341,7 @@ var G = {
     Sfx.play(crit ? 'crit' : 'hit');
     this.stop(crit ? 0.09 : sure ? 0.04 : 0.06);
     if (crit) this.shake = Math.max(this.shake, 0.18); else this.shake = Math.max(this.shake, 0.07);
+    this.airTime(h);
     if (!h.ai && this.time - (h.buzzAt || -9) > 0.09) {       // the player feels the hit on their phone / gamepad
       h.buzzAt = this.time;
       Net.send({ m: 'buzz', ms: crit ? 50 : 30 }, h.slot);
@@ -2110,6 +2126,14 @@ var G = {
         ctx.beginPath(); ctx.ellipse(h.x, h.y, rr + ri * 6, (rr + ri * 6) * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
+    }
+    if (h.z > 0 && h.airHits > 0 && this.AIR_HITS > 0 && h.state !== 'dead') {   // air time used: gold pips, the ones left dim
+      var py0 = h.y - h.z - 155 * s, pw = 22;
+      for (var pi = 0; pi < this.AIR_HITS; pi++) {
+        var pxp = h.x + (pi - (this.AIR_HITS - 1) / 2) * pw;
+        ctx.fillStyle = pi < h.airHits ? '#ffd23c' : 'rgba(255,255,255,0.35)'; ctx.strokeStyle = 'rgba(40,20,5,0.8)'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(pxp, py0 - 10); ctx.lineTo(pxp + 8, py0); ctx.lineTo(pxp, py0 + 10); ctx.lineTo(pxp - 8, py0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
     }
     if (h.z > 0) {        // in the air: a dark shadow stays on the ground under the hero
       var sw = 36 * s * Math.max(0.45, 1 - h.z / 320);
