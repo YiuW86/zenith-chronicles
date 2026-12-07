@@ -12,11 +12,11 @@ OUT=build/apk; rm -rf "$OUT"; mkdir -p "$OUT"/gen "$OUT"/classes "$OUT"/assets/w
 # 1. game files -> assets/www (only what the game needs; not the phone pad, the source art or tools)
 cp index.html "$OUT"/assets/www/
 cp -r css js "$OUT"/assets/www/
-mkdir -p "$OUT"/assets/www/assets && cp -r assets/bg assets/sprites assets/ui "$OUT"/assets/www/assets/
+mkdir -p "$OUT"/assets/www/assets && cp -r assets/bg assets/sprites assets/ui assets/music "$OUT"/assets/www/assets/
 
 # 2. resources + manifest -> R.java and a resource-only APK
 aapt package -f -m -J "$OUT"/gen -M android/AndroidManifest.xml -S android/res -I "$SDK_JAR" \
-  -A "$OUT"/assets -F "$OUT"/unsigned.apk -0 jpg -0 png
+  -A "$OUT"/assets -F "$OUT"/unsigned.apk -0 jpg -0 png -0 mp3
 
 # 3. Java -> classes.dex
 javac -nowarn --release 8 -encoding UTF-8 -classpath "$SDK_JAR" -d "$OUT"/classes \

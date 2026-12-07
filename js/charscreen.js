@@ -248,7 +248,7 @@ var CharScreen = {
         if (nav === 'left') { this.focus = 'tabs'; changed = true; }
         if (Input.pressed('atk')) {
           Sfx.play('confirm');
-          if (this.optSel === 0) { Sfx.on = !Sfx.on; changed = true; }
+          if (this.optSel === 0) { Sfx.on = !Sfx.on; if (typeof Music !== 'undefined') Music.setOn(Sfx.on); changed = true; }
           else if (this.optSel === 1) {
             G.companions = !G.companions; G.syncCompanions(); changed = true;
             try { localStorage.setItem('zc-comp', G.companions ? 'on' : 'off'); } catch (e) {}

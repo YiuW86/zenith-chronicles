@@ -7,6 +7,32 @@
 //  - drinks a potion when low, follows player 1 between fights and around town, never takes exits or talks to villagers
 var AI = {
   think: function (h, dt) {
+    var b = h.brain || (h.brain = {});
+    b.tx = undefined;
+    this.decide(h, dt);
+    this.edges(h, b);
+  },
+
+  // floating islands: jump a gap when the place the companion is heading for lies beyond it, otherwise stop at the edge;
+  // never dash toward an edge; keep pushing the same way while in the air
+  edges: function (h, b) {
+    var P = h.inp;
+    if (!G.level || !G.level.islands || h.state === 'dead' || h.state === 'fall') return;
+    if (h.state === 'jump') { if (b.jumpDir) { P.x = b.jumpDir; P.y = 0; } return; }
+    b.jumpDir = 0;
+    var dir = Math.abs(P.x) > 0.12 ? (P.x > 0 ? 1 : -1) : h.face;
+    if (P.held.dash && G.gapAhead(h.x, dir, 240)) P.held.dash = false;
+    if (Math.abs(P.x) <= 0.12) return;
+    var g = G.gapAhead(h.x, dir, 50);
+    if (!g) return;
+    var beyond = b.tx !== undefined && (dir > 0 ? b.tx > g[1] : b.tx < g[0]);
+    var dist = dir > 0 ? g[0] - h.x : h.x - g[1];
+    if (beyond && (h.state === 'idle' || h.state === 'walk') && dist < 40) {
+      P.held = { jump: true }; P.x = dir; P.y = 0; b.jumpDir = dir;
+    } else if (!beyond && dist < 30) P.x = 0;
+  },
+
+  decide: function (h, dt) {
     var P = h.inp, b = h.brain || (h.brain = {});
     P.prev = P.held; P.held = {}; P.x = 0; P.y = 0;
     if (h.state === 'dead' || typeof G === 'undefined' || !G.level) return;
@@ -40,6 +66,7 @@ var AI = {
       tx = adx < 200 || adx > 460 ? e.x - side * want : h.x;
     }
     if (!G.level.town) { var xr = G.floorX(ty); tx = clamp(tx, xr[0] + 30, xr[1] - 30); }
+    if (G.level.islands) { tx = G.safeX(tx, G.islandAt(tx, 0) >= 0 ? undefined : G.islandAt(e.x, 0)); b.tx = tx; }
     // spread out a little from other heroes
     for (var i = 0; i < G.heroes.length; i++) {
       var o = G.heroes[i]; if (o === h || o.state === 'dead') continue;
@@ -65,7 +92,7 @@ var AI = {
     var best = null, bd = 1e9;
     for (var i = 0; i < G.enemies.length; i++) {
       var e = G.enemies[i];
-      if (e.state === 'dead' || e.state === 'enter') continue;
+      if (!G.hittable(e)) continue;
       var d = Math.abs(e.x - h.x) + Math.abs(e.y - h.y) * 1.6 - (e.d.boss ? 120 : 0);
       if (d < bd) { bd = d; best = e; }
     }
@@ -76,7 +103,7 @@ var AI = {
   crowd: function (x, y, R) {
     var n = 0, boss = false;
     for (var i = 0; i < G.enemies.length; i++) {
-      var e = G.enemies[i]; if (e.state === 'dead' || e.state === 'enter') continue;
+      var e = G.enemies[i]; if (!G.hittable(e)) continue;
       var dx = e.x - x, dy = (e.y - y) * 2;
       if (Math.sqrt(dx * dx + dy * dy) < R + e.d.r) { n++; if (e.d.boss) boss = true; }
     }
@@ -142,6 +169,7 @@ var AI = {
     if (!lead || lead === h) return;
     var k = G.heroes.indexOf(h), tx = lead.x - lead.face * (70 + 45 * (k % 3)), ty = lead.y + (k % 2 ? 32 : -28);
     if (!G.level.town) { var xr = G.floorX(ty); tx = clamp(tx, xr[0] + 20, xr[1] - 20); ty = clamp(ty, G.level.floor.top, G.level.floor.bot); }
+    if (G.level.islands) { tx = G.safeX(tx, G.islandAt(lead.x, 0) >= 0 ? G.islandAt(lead.x, 0) : undefined); b.tx = tx; }
     var mx = tx - h.x, my = (ty - h.y) * 1.5, m = Math.sqrt(mx * mx + my * my);
     if (m > 40) { P.x = mx / m; P.y = my / m; if (m < 120) { P.x *= 0.55; P.y *= 0.55; } }
     else if (h.state === 'idle') h.face = lead.face;
@@ -150,6 +178,8 @@ var AI = {
     b.farT = far > 260 && Math.abs(h.x - (h.px || h.x)) + Math.abs(h.y - (h.py || h.y)) < 0.5 ? (b.farT || 0) + dt : 0;
     if (b.farT > 1.2 || far > 900) {
       h.x = lead.x - lead.face * 60; h.y = lead.y + 20; b.farT = 0;
+      if (G.level.islands) h.x = G.safeX(h.x, G.islandAt(lead.x));
+      if (G.level.scroll) h.y = clamp(h.y, G.level.floor.top, G.level.floor.bot);
       if (G.level.town && !Town.free(h.x, h.y)) { h.x = lead.x; h.y = lead.y; }
       G.addFx('star', h.x, h.y - 60, 0.6, 0.4);
     }

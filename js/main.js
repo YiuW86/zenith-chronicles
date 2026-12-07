@@ -128,10 +128,11 @@
     if (withP2) { var p = G.newHero(pick[1].cls); p.slot = 1; party.push(p); }
     parked = [null, null];
     G.bench = {};
-    Town.progress = { ruins: false, temple: false, peaks: false, gift: false, healed: false, met: {} };
+    Town.progress = { ruins: false, temple: false, peaks: false, abyss: false, gift: false, healed: false, met: {} };
     loadTown(SPAWN.start);
   }
   function loadTown(spawn) {
+    Music.stop();
     go('loading');
     $('loading-name').textContent = Town.level.name;
     Assets.loadLevel(Town.level).then(function () {
@@ -155,8 +156,14 @@
     if (G.levelIndex === 0) P.ruins = true;
     if (G.levelIndex === 1) P.temple = true;
     if (G.levelIndex === 2) P.peaks = true;
-    var last = G.levelIndex >= 1 && P.temple && P.peaks && !P.ended;    // both peaks and temple done: the ending
+    if (G.levelIndex === 3) P.abyss = true;
+    var last = G.levelIndex >= 1 && G.levelIndex <= 2 && P.temple && P.peaks && !P.ended;    // both peaks and temple done: the ending
     if (last) P.ended = true;
+    if (G.levelIndex === 3) last = true;                                  // the Sorcerer is gone: the final ending
+    $('ending-title').textContent = G.levelIndex === 3 ? 'The Dark Sorcerer has fallen!' : 'The Dragon and the Colossus have fallen!';
+    $('ending-text').innerHTML = G.levelIndex === 3
+      ? 'The Godless Arena crumbles into the void, and the violet light fades from the caves.<br>Zenithia is free – its heroes come home.'
+      : 'Fire and frost are quiet, and peace returns to Zenithia… for now.<br>A darker power stirs below the castle, in the Violet Abyss.';
     $('clear-title').textContent = G.level.name + ' cleared!';
     $('clear-stats').innerHTML = 'Monsters defeated: <b>' + G.kills + '</b><br>' + G.heroes.map(function (h) {
       return CLASSES[h.cls].name + (h.ai ? ' (companion)' : '') + ' is now <b>Lv. ' + h.lvl + '</b>';
@@ -165,11 +172,11 @@
     G.lastClear = last;
     go('clear');
   };
-  G.onGameOver = function () { go('over'); };
+  G.onGameOver = function () { Music.stopBoss(); Music.fadeOut(1.5); go('over'); };
 
   // pause menu = character screen (js/charscreen.js)
-  CharScreen.onResume = function () { go('play'); };
-  CharScreen.onQuit = function () { Assets.releaseLevel(); go('title'); };
+  CharScreen.onResume = function () { Music.resume(); go('play'); };
+  CharScreen.onQuit = function () { Music.stop(); Assets.releaseLevel(); go('title'); };
   CharScreen.onTown = function () {   // leave a level early (Options): back to town with the stats it started with
     loadTown(exitSpawn(G.levelIndex));
   };
@@ -229,10 +236,10 @@
         syncPlayers();
         if (!Dialog.active) {
           var who = Input.pl[0].pressed('menu') ? 0 : Input.pl[1].pressed('menu') ? 1 : -1;
-          if (who >= 0) { Sfx.play('select'); go('pause'); CharScreen.open(G.heroFor(who) || G.heroes[0]); break; }
+          if (who >= 0) { Sfx.play('select'); Music.pause(); go('pause'); CharScreen.open(G.heroFor(who) || G.heroes[0]); break; }
         }
         // pause automatically if the only phone drops mid-fight (with two players the other keeps going)
-        if (wasConnected && !Net.isConnected() && !TouchPad.on) { CharScreen.tab = 5; go('pause'); CharScreen.open(G.heroes[0]); break; }
+        if (wasConnected && !Net.isConnected() && !TouchPad.on) { CharScreen.tab = 5; Music.pause(); go('pause'); CharScreen.open(G.heroes[0]); break; }
         if (Dialog.active) Dialog.update(dt);
         else G.update(dt);
         G.draw(ctx);
@@ -251,10 +258,11 @@
         break;
       case 'ending':
         if (Input.pressed('atk')) loadTown(SPAWN.gate);
-        if (Input.pressed('menu')) go('title');
+        if (Input.pressed('menu')) { Music.stop(); go('title'); }
         break;
     }
     wasConnected = Net.isConnected();
+    Music.update(dt);
     sendHud(dt);
     requestAnimationFrame(frame);
   }

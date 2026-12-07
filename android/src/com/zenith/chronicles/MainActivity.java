@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
                 String path = u.getPath();
                 if (path == null || path.equals("/")) path = "/index.html";
                 try {
+                    if (path.endsWith(".mp3")) return audio(path, req.getRequestHeaders().get("Range"));
                     InputStream in = getAssets().open("www" + path);
                     return new WebResourceResponse(mime(path), mime(path).startsWith("text") || path.endsWith(".js") || path.endsWith(".json") ? "utf-8" : null, in);
                 } catch (Exception e) {
@@ -63,6 +64,32 @@ public class MainActivity extends Activity {
         hideSystemUi();
         if (state != null) web.restoreState(state);
         else web.loadUrl("https://" + HOST + "/index.html?app=1");
+    }
+
+    // music: answered with byte ranges, so the player can seek (the boss track jumps to its ending)
+    private WebResourceResponse audio(String path, String range) throws java.io.IOException {
+        InputStream in = getAssets().open("www" + path);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[65536]; int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        in.close();
+        byte[] all = out.toByteArray();
+        int total = all.length, start = 0, end = total - 1, code = 200;
+        if (range != null && range.startsWith("bytes=")) {
+            String[] r = range.substring(6).split("-", -1);
+            try {
+                if (r[0].length() > 0) start = Integer.parseInt(r[0].trim());
+                if (r.length > 1 && r[1].trim().length() > 0) end = Math.min(total - 1, Integer.parseInt(r[1].trim()));
+                code = 206;
+            } catch (NumberFormatException e) { start = 0; end = total - 1; }
+        }
+        if (start > end) { start = 0; end = total - 1; code = 200; }
+        java.util.Map<String, String> h = new java.util.HashMap<String, String>();
+        h.put("Accept-Ranges", "bytes");
+        h.put("Content-Length", String.valueOf(end - start + 1));
+        if (code == 206) h.put("Content-Range", "bytes " + start + "-" + end + "/" + total);
+        return new WebResourceResponse("audio/mpeg", null, code, code == 206 ? "Partial Content" : "OK", h,
+                new java.io.ByteArrayInputStream(all, start, end - start + 1));
     }
 
     private static String mime(String p) {

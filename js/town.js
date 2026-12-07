@@ -111,7 +111,11 @@ var Town = {
         say(pip, 'The ruins are across the bridge to the south. Be careful!')];
     }
     if (id === 'hood') {
-      if (P.peaks) return [say(hood, 'The Colossus is ice and dust. The way to the Sorcerer\'s towers is open.'), say(hood, 'Rest now. That is a tale for another day.')];
+      if (P.abyss) return [say(hood, 'The Sorcerer is gone, and the void is quiet. You did what I could not, ' + N + '.'), say(hood, 'Rest now. Zenithia owes you everything.')];
+      if (P.peaks) return [say(hood, 'The Colossus is ice and dust. Now the one who woke it: the Dark Sorcerer.'),
+        say(hood, 'He waits in the Godless Arena, deep in the Violet Abyss below the castle road.'),
+        say(hood, 'His arena floats over nothing. Jump from stone to stone – one careless step and the void will not give you back.'),
+        say(hood, 'When he rises high, you cannot reach him. Keep moving, and strike when he comes down.')];
       if (P.temple) return [say(hood, 'The dragon has fallen… yet the cold on the peaks is no natural winter.'),
         say(hood, 'A Frost Colossus wakes at Frostfall. When the ground glows blue, jump: the ice comes from below.'),
         say(zen, 'Who are you, really?'), say(hood, 'Someone who has waited a long time for a hero. We will meet again, ' + N + '.')];
@@ -137,6 +141,8 @@ var Town = {
       return lines;
     }
     if (id === 'bram') {
+      if (P.peaks && !P.abyss) return [say(bram, 'Strange violet light from the old mine shafts below the castle road. The miners won\'t go near it.'),
+        say(bram, 'If you go down there – watch your footing. Folk say the deep caves just… end, over nothing.')];
       if (P.temple) return [say(bram, 'Past the castle the road forks: up to the Sky Temple, or north into the snow at Frostfall Peaks.'),
         say(bram, 'Golems of ice up there. Hit hard, and don\'t stand still when the ground turns blue.')];
       if (P.ruins) return [say(bram, 'The captain has opened the castle gate for you. The road up to the Sky Temple starts there.'),
@@ -155,16 +161,17 @@ var Town = {
       return [{ name: 'Merchant', portrait: null, text: 'The shop opens soon. Come back later, hero!' }];
     }
     if (id === 'statue') return [{ name: 'Winged Guardian', portrait: null, text: 'An old statue of the Winged Guardian. Legend says she protects Zenithia from the dark.' }];
-    if (id === 'sign') return [{ name: 'Signpost', portrait: null, text: '↓ South bridge: Whispering Ruins      ↗ Castle gate: Sky Temple road' }];
+    if (id === 'sign') return [{ name: 'Signpost', portrait: null, text: '↓ South bridge: Whispering Ruins      ↗ Castle gate: Sky Temple · Frostfall Peaks · Violet Abyss' }];
     return [];
   },
 
   objective: function () {
     var P = this.progress;
-    if (P.peaks) return 'Zenithia is safe – for now';
+    if (P.abyss) return 'Zenithia is free – the Sorcerer is gone';
+    if (P.peaks) return 'Take the castle road down into the Violet Abyss';
     if (P.temple) return 'Take the castle road north to Frostfall Peaks';
     if (P.ruins) return 'Go through the castle gate to the Sky Temple';
-    return 'Cross the south bridge to the Whispering Ruins';
+    return 'All roads are open: the south bridge or the castle gate';
   },
 
   // ---------------------------------------------------------------- exits
@@ -184,16 +191,13 @@ var Town = {
     if (h.y > 690 && h.x > 760 && h.x < 945) {
       this.ask('Cross the bridge to the Whispering Ruins?', 0, function () { h.y = 660; });
     } else if (h.y < 214 && h.x > 970 && h.x < 1068) {
-      if (!this.progress.ruins) {
-        Dialog.open([{ name: 'Gate Guard', portrait: 'assets/ui/npc_bram.png', text: 'The road to the Sky Temple is closed until the ruins are safe. Help the town first, ' + CLASSES[h.cls].name + '.' }],
-          function () { h.y = 240; self.exitLock = 0.4; });
-      } else if (this.progress.temple) {
-        Dialog.open([{ name: CLASSES[h.cls].name, portrait: h.cls, text: 'Where to?', choices: [
-          { label: 'Frostfall Peaks', fn: function () { if (self.onTravel) self.onTravel(2); } },
-          { label: 'Sky Temple', fn: function () { if (self.onTravel) self.onTravel(1); } },
-          { label: 'Not yet', fn: function () { h.y = 240; self.exitLock = 0.4; } }
-        ] }]);
-      } else this.ask('Take the castle road up to the Sky Temple?', 1, function () { h.y = 240; });
+      // every level is open from the start: the castle road leads to all of them (the bridge goes to the ruins)
+      Dialog.open([{ name: CLASSES[h.cls].name, portrait: h.cls, text: 'The castle road. Where to?', choices: [
+        { label: 'Sky Temple', fn: function () { if (self.onTravel) self.onTravel(1); } },
+        { label: 'Frostfall Peaks', fn: function () { if (self.onTravel) self.onTravel(2); } },
+        { label: 'Violet Abyss', fn: function () { if (self.onTravel) self.onTravel(3); } },
+        { label: 'Not yet', fn: function () { h.y = 240; self.exitLock = 0.4; } }
+      ] }]);
     }
   },
   ask: function (q, level, back) {
@@ -232,6 +236,6 @@ var Town = {
     var a = 0.5 + 0.3 * Math.sin(t * 4);
     ctx.fillStyle = 'rgba(255,230,150,' + a + ')';
     ctx.beginPath(); ctx.moveTo(835, 700); ctx.lineTo(865, 700); ctx.lineTo(850, 716); ctx.fill();
-    if (this.progress.ruins) { ctx.beginPath(); ctx.moveTo(1005, 214); ctx.lineTo(1035, 214); ctx.lineTo(1020, 198); ctx.fill(); }
+    { ctx.beginPath(); ctx.moveTo(1005, 214); ctx.lineTo(1035, 214); ctx.lineTo(1020, 198); ctx.fill(); }
   }
 };

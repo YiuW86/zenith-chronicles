@@ -42,7 +42,9 @@ var Assets = {
   loadLevel: function (def) {
     this.releaseLevel();
     var self = this;
-    var jobs = [this.image('bg', 'assets/bg/' + def.bg + '.jpg')];
+    var jobs = [];
+    if (def.tiles) for (var t = 0; t < def.tiles; t++) jobs.push(this.image('bg' + t, 'assets/bg/' + def.bg + '_' + t + '.jpg'));   // side-scrolling strip
+    else jobs.push(this.image('bg', 'assets/bg/' + def.bg + '.jpg'));
     def.sheets.forEach(function (n) { jobs.push(self.sheet(n)); self.levelKeys.push(n); });
     return Promise.all(jobs);
   },
@@ -54,7 +56,7 @@ var Assets = {
       if (s) { s.img.src = ''; delete self.sheets[n]; delete self.images['sheet:' + n]; }
     });
     this.levelKeys = [];
-    if (this.images.bg) { this.images.bg.src = ''; delete this.images.bg; }
+    for (var k in this.images) if (k === 'bg' || /^bg\d+$/.test(k)) { this.images[k].src = ''; delete this.images[k]; }
   },
 
   // Draw one frame. Frames are [sx, sy, w, h, anchorX, anchorY]; the anchor sits on (x, y).

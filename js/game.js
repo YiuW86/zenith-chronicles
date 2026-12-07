@@ -45,6 +45,23 @@ var LEVELS = [
       [['wind', 3], ['frostgolem', 2]],
       [['colossus', 1], ['wind', 2]]
     ]
+  },
+  {
+    // side-scrolling: a long cave (background in 1024 px tiles), fights where the camera stops,
+    // then floating islands (falling between them is fatal) and the Godless Arena, where the Dark Sorcerer waits
+    name: 'The Violet Abyss', bg: 'abyss', tiles: 6, tileW: 1024, worldW: 5869, scroll: true, music: 'violet_arch',
+    sheets: ['imp', 'batdemon', 'brute', 'eyeorb', 'slime_purple', 'mobs2', 'sorcerer'],
+    floor: { top: 574, bot: 602 },
+    islands: [[0, 4139], [4229, 4479], [4569, 4989], [5079, 5399], [5489, 5869]],   // solid ground (x ranges)
+    room: 4589,       // the camera stops here for the boss
+    quest: 'Descend into the Violet Abyss, cross the floating stones and defeat the Dark Sorcerer in the Godless Arena.',
+    // cam: where the camera stops for a fight
+    segs: [
+      { cam: 500, waves: [[['imp', 2], ['pslime', 2]], [['skeleton', 2], ['batdemon', 1], ['imp', 1]]] },
+      { cam: 1700, waves: [[['brute', 1], ['imp', 2]], [['eyeorb', 2], ['archer', 1], ['ghost', 2]]] },
+      { cam: 2850, waves: [[['batdemon', 2], ['pslime', 2], ['skeleton', 1]], [['brute', 1], ['eyeorb', 1], ['ghost', 2], ['archer', 1]]] }
+    ],
+    waves: []
   }
 ];
 
@@ -76,7 +93,10 @@ var MOBS = {
   imp:      { name: 'Fire Imp',   sheet: 'imp',       full: true, face: 1, hp: 210, atk: 44, def: 8,  spd: 185, exp: 38, scale: 1.0, r: 38, ai: 'melee', element: 'fire' },
   batdemon: { name: 'Dusk Bat',   sheet: 'batdemon',  full: true, face: 1, hp: 190, atk: 42, def: 6,  spd: 150, exp: 42, scale: 0.95, r: 44, ai: 'ranged', mshot: true, lift: 42 },
   brute:    { name: 'Skull Brute', sheet: 'brute',    full: true, face: 1, hp: 820, atk: 80, def: 26, spd: 64,  exp: 140, scale: 1.25, r: 60, ai: 'hybrid', heavy: true, mshot: true },
-  eyeorb:   { name: 'Void Eye',   sheet: 'eyeorb',    full: true, face: 1, hp: 260, atk: 50, def: 14, spd: 72,  exp: 50, scale: 1.0, r: 40, ai: 'beam', lift: 24 }
+  eyeorb:   { name: 'Void Eye',   sheet: 'eyeorb',    full: true, face: 1, hp: 260, atk: 50, def: 14, spd: 72,  exp: 50, scale: 1.0, r: 40, ai: 'beam', lift: 24 },
+  // the Dark Sorcerer: floats, teleports to either side or high above the heroes (out of reach up there)
+  sorcerer: { name: 'The Dark Sorcerer', sheet: 'sorcerer', face: 1, hp: 9800, atk: 84, def: 22, spd: 150, exp: 1600, scale: 1.05, r: 80, ai: 'sorcerer', boss: true },
+  shade:    { name: 'Shade', sheet: 'sorcerer', img: 'shade', face: 1, hp: 170, atk: 42, def: 6, spd: 165, exp: 26, scale: 1.45, r: 34, ai: 'fly', ghost: true }
 };
 
 // Playable heroes. Equipment bonuses are already part of the stats. Each player picks one; both may pick the same hero.
@@ -214,12 +234,44 @@ var G = {
   shake: 0, hitStop: 0, banner: null, time: 0,
   onLevelClear: null, onGameOver: null,
 
+  camX: 0,        // side-scrolling levels: left edge of the view in the level
   floorX: function (y) {
+    if (this.level.scroll) return [this.camX + 30, this.camX + W - 30];
     var f = this.level.floor, t = clamp((y - f.top) / (f.bot - f.top), 0, 1);
     return [lerp(f.tl, f.bl, t), lerp(f.tr, f.br, t)];
   },
+  // floating islands: index of the island under x (a few px of grace at the edges), or -1 over the void
+  islandAt: function (x, grace) {
+    var is = this.level && this.level.islands; if (!is) return 0;
+    var g = grace === undefined ? 14 : grace;
+    for (var i = 0; i < is.length; i++) if (x >= is[i][0] - g && x <= is[i][1] + g) return i;
+    return -1;
+  },
+  // the nearest solid x (on island i if given)
+  safeX: function (x, i) {
+    var is = this.level && this.level.islands; if (!is) return x;
+    if (i === undefined || i < 0) { if (this.islandAt(x, 0) >= 0) return x; var bd = 1e9; for (var k = 0; k < is.length; k++) { var d = Math.min(Math.abs(x - is[k][0]), Math.abs(x - is[k][1])); if (d < bd) { bd = d; i = k; } } }
+    return clamp(x, is[i][0] + 24, is[i][1] - 24);
+  },
+  // a gap starting within `ahead` px in direction dir from x: its [x0, x1], or null
+  gapAhead: function (x, dir, ahead) {
+    var is = this.level && this.level.islands; if (!is) return null;
+    for (var i = 0; i < is.length - 1; i++) {
+      var g0 = is[i][1], g1 = is[i + 1][0];
+      if (dir > 0 && x <= g0 && g0 - x < ahead) return [g0, g1];
+      if (dir < 0 && x >= g1 && x - g1 < ahead) return [g0, g1];
+    }
+    return null;
+  },
+  // out of the heroes' reach (the Sorcerer high in the air or fading away) or not targetable at all
+  hittable: function (e) {
+    if (e.state === 'dead' || e.state === 'enter') return false;
+    if (e.d.ai === 'sorcerer') return (e.lift || 0) < 150 && (e.alpha === undefined || e.alpha > 0.5);
+    return true;
+  },
   depthScale: function (y) {
     if (this.level.town) return 0.8;     // top-down town: no perspective scaling
+    if (this.level.scroll) return 1.0;   // side view: no perspective
     var f = this.level.floor;
     return 0.8 + 0.3 * clamp((y - f.top) / (f.bot - f.top), 0, 1);
   },
@@ -377,11 +429,69 @@ var G = {
     this.levelIndex = i;
     this.level = LEVELS[i];
     var f = this.level.floor;
-    this.placeAll(statsList, W / 2, (f.top + f.bot) / 2 + 40, 1);
+    this.camX = 0; this.scene = null; this.cut = false; this.seg = 0; this.phase = 'walk'; this.goT = 0;
+    this.placeAll(statsList, this.level.scroll ? 300 : W / 2, this.level.scroll ? (f.top + f.bot) / 2 : (f.top + f.bot) / 2 + 40, 1);
     this.enemies = []; this.shots = []; this.fx = []; this.texts = []; this.marks = []; this.drops = [];
     this.wave = -1; this.waveT = 1.2; this.spawnQueue = []; this.boss = null;
     this.kills = 0; this.time = 0; this.done = false; this.ghosts = []; this.overSent = false;
     this.showBanner(this.level.name, 'Level ' + (i + 1));
+    if (typeof Music !== 'undefined') {
+      Music.stop();
+      if (this.level.music) { Music.play(this.level.music, true); Music.preloadBoss(); }
+    }
+  },
+
+  // ------------------------------------------------------------ side-scrolling (camera, fights, the arena)
+  updateCamera: function (dt) {
+    var L = this.level, ps = this.players().filter(function (h) { return h.state !== 'dead' && h.state !== 'fall'; });
+    if (!ps.length) ps = this.alive();
+    if (!ps.length) return;
+    var mx = 0; ps.forEach(function (h) { mx += h.x; }); mx /= ps.length;
+    var maxCam = L.worldW - W, lock = null;
+    if (this.phase === 'fight') lock = L.segs[this.seg].cam;
+    else if (this.phase === 'walk' && this.seg < L.segs.length) maxCam = L.segs[this.seg].cam;
+    else if (this.phase === 'walk') maxCam = L.room;
+    if (this.phase === 'intro' || this.phase === 'boss' || this.phase === 'won') lock = L.room;
+    var want = lock !== null ? lock : clamp(Math.max(this.camX, mx - W * 0.45), 0, maxCam);
+    this.camX += (want - this.camX) * Math.min(1, dt * (lock !== null ? 3 : 6));
+    if (Math.abs(want - this.camX) < 0.5) this.camX = want;
+  },
+  updateScroll: function (dt) {
+    var L = this.level;
+    this.goT = Math.max(0, this.goT - dt);
+    if (this.phase === 'walk') {
+      if (this.seg < L.segs.length) {
+        if (this.camX >= L.segs[this.seg].cam - 1) {      // the camera stops: monsters come from both sides
+          this.phase = 'fight'; this.wave = -1; this.waveT = 0.4; this.spawnQueue = [];
+          L.waves = L.segs[this.seg].waves;
+        }
+      } else {
+        // the arena: once every player stands on its first island, the intro begins
+        var ps = this.players().filter(function (h) { return h.state !== 'dead' && h.state !== 'fall'; });
+        if (ps.length && ps.every(function (h) { return h.x > L.room + 30; })) this.startIntro();
+      }
+    } else if (this.phase === 'fight') {
+      if (this.spawnQueue.length) {
+        this.spawnT -= dt;
+        if (this.spawnT <= 0) { this.spawn(this.spawnQueue.shift()); this.spawnT = 0.5; }
+        return;
+      }
+      for (var i = 0; i < this.enemies.length; i++) if (this.enemies[i].state !== 'dead') return;
+      this.waveT -= dt;
+      if (this.waveT > 0) return;
+      this.wave++;
+      if (this.wave >= L.waves.length) {
+        this.seg++; this.phase = 'walk'; this.goT = 3.5; this.wave = -1;
+        this.showBanner('Go!', this.seg < L.segs.length ? 'The way ahead is clear' : 'Cross the floating stones – jump the gaps!');
+        Sfx.play('level');
+        return;
+      }
+      var q = []; L.waves[this.wave].forEach(function (p) { for (var n = 0; n < p[1]; n++) q.push(p[0]); });
+      this.spawnQueue = q; this.spawnT = 0.3; this.waveT = 1.4;
+    } else if (this.phase === 'intro') this.updateIntro(dt);
+    else if (this.phase === 'won') {
+      if (this.clearT > 0) { this.clearT -= dt; if (this.clearT <= 0 && this.onLevelClear) this.onLevelClear(); }
+    }
   },
 
   // the town hub: no monsters, villagers to talk to, exits to the levels
@@ -431,11 +541,200 @@ var G = {
     else this.showBanner('Wave ' + (this.wave + 1) + ' / ' + waves.length);
   },
 
+  // the arena: the level music fades, the heroes take their places and introduce themselves, a voice speaks
+  // from the dark, the boss music starts – and then the Sorcerer appears
+  startIntro: function () {
+    var L = this.level, self = this;
+    this.phase = 'intro'; this.cut = true;
+    this.scene = { step: 'gather', t: 0, n: this.heroes.length };
+    if (typeof Music !== 'undefined') Music.fadeOut(4.0);
+    this.enemies = this.enemies.filter(function (e) { return e.state !== 'dead'; });
+    this.heroes.forEach(function (h, i) {
+      h.cutX = L.room + 130 + i * 72; h.cutY = L.floor.top + (i % 2 ? 22 : 4);
+      var away = self.islandAt(h.x) !== self.islandAt(h.cutX);
+      if (h.state === 'dead' || h.state === 'fall') { self.resetHero(h); h.hp = Math.max(h.hp, Math.round(h.maxhp * 0.5)); h.fell = false; h.fallY = 0; away = true; }
+      if (h.state !== 'idle' && h.state !== 'walk') { h.state = 'idle'; h.anim = 0; }
+      if (away) { h.x = h.cutX; h.y = h.cutY; self.addFx('star', h.x, h.y - 60, 0.8, 0.5); }
+    });
+  },
+  QUOTES: { zen: 'My blade is ready.', lyra: 'The stars are with us.', aelric: 'I never miss twice.', kael: 'Let the dark come.' },
+  updateIntro: function (dt) {
+    var sc = this.scene, L = this.level, self = this;
+    if (!sc) return;
+    sc.t += dt;
+    if (sc.step === 'gather') {
+      // each hero steps up in turn: a name card and a flourish
+      for (var i = 0; i < this.heroes.length; i++) {
+        var h = this.heroes[i], at = 1.2 + i * 1.1;
+        if (!h.introduced && sc.t > at && (h.state === 'idle' || h.state === 'walk')) {
+          h.introduced = true; h.face = 1;
+          this.hero = h; this.heroAttack(2); h.queued = false;
+          this.addFx('star', h.x, h.y - 70, 0.9, 0.5);
+        }
+      }
+      if (sc.t > Math.max(4.4, 1.2 + this.heroes.length * 1.1 + 1.0)) {
+        sc.step = 'talk'; sc.t = 0;
+        this.heroes.forEach(function (h) { h.introduced = false; });
+        Dialog.open(this.talkLines(), function () { sc.step = 'music'; sc.t = 0; if (typeof Music !== 'undefined') Music.startBoss(); });
+      }
+    } else if (sc.step === 'music') {
+      // darkness gathers where he will appear
+      sc.fxT = (sc.fxT || 0) - dt;
+      var bx = L.room + 880, by = L.floor.top + 14;
+      if (sc.fxT <= 0) {
+        sc.fxT = 0.12;
+        var a = Math.random() * Math.PI * 2, r = rand(120, 220);
+        this.fx.push({ sheet: 'sorcerer', anim: 'shade', x: bx + Math.cos(a) * r, y: by - 240 + Math.sin(a) * r * 0.6, vx: -Math.cos(a) * r * 1.4, vy: -Math.sin(a) * r * 0.8, life: 0.6, max: 0.6, scale: 0.6 });
+      }
+      if (sc.t > 2.3 && !this.boss) {
+        var n = this.players().length + (this.heroes.length - this.players().length) * 0.75, d = MOBS.sorcerer;
+        var hp = Math.round(d.hp * (1 + (n - 1) * 0.5));
+        var e = { type: 'sorcerer', d: d, hp: hp, maxhp: hp, x: bx, y: by, face: -1, state: 'float', t: 0, anim: 0, flash: 0, kx: 0, cd: 1.6,
+          hitDone: false, lift: 430, hover: 110, alpha: 0, summonT: 10 };
+        this.boss = e; this.enemies.push(e);
+        this.shake = 0.6; Sfx.play('roar'); Sfx.play('boom');
+        this.fx.push({ sheet: 'sorcerer', anim: 'voidfx', x: bx, y: by - 120, life: 0.9, max: 0.9, scale: 0.4, grow: 1.6 });
+        this.showBanner('Boss: ' + d.name, 'Master of the Godless Arena');
+      }
+      if (this.boss) {     // descends out of the dark
+        var b = this.boss; b.alpha = Math.min(1, b.alpha + dt * 0.8); b.lift += (b.hover - b.lift) * Math.min(1, dt * 1.6); b.anim += dt;
+      }
+      if (sc.t > 4.2) {
+        this.boss.alpha = 1; this.cut = false; this.scene = null; this.phase = 'boss';
+        this.heroes.forEach(function (h) { delete h.cutX; });
+        this.text(this.boss.x, this.boss.y - 420, 'Kneel before the void!', '#d8b8ff', 30, 2.0);
+      }
+    }
+  },
+  talkLines: function () {
+    var ps = this.players(), a = ps[0] || this.heroes[0], b = null;
+    for (var i = 0; i < this.heroes.length; i++) if (this.heroes[i] !== a) { b = this.heroes[i]; break; }
+    var me = function (h, t) { return { name: CLASSES[h.cls].name, portrait: h.cls, text: t }; };
+    var sor = function (t, name) { return { name: name || '???', portrait: 'assets/ui/npc_sorcerer.png', text: t }; };
+    var second = { lyra: 'Your magic reeks of the void. Whatever you are planning ends tonight.',
+      aelric: 'The forest has felt your rot for a hundred years. No more.',
+      kael: 'I know the dark you serve. It took everything from me once. Not again.',
+      zen: 'Then we close those doors – starting with you.' };
+    var lines = [
+      sor('So… the little heroes of Zenithia have crawled all the way down to my arena.'),
+      me(a, 'You! The slimes, the dragon, the frozen peaks – that was all you!'),
+      sor('Me? I merely opened a few doors. Your little world did the rest.')
+    ];
+    if (b) lines.push(me(b, second[b.cls]));
+    lines.push(sor('Brave words, for someone standing over a bottomless pit. One wrong step… and the void keeps you.'));
+    lines.push(sor('Come then. Let the Godless Arena judge you!', 'The Dark Sorcerer'));
+    return lines;
+  },
+
+  // ------------------------------------------------------------ the Dark Sorcerer
+  // floats in reach between spells; teleports to either side for bolt volleys along the ground, rises out of
+  // reach to rain bolts from above, opens vortices under the heroes, summons shades, and after the void blast
+  // he is dazed close to the ground (he takes more damage then)
+  updateSorcerer: function (e, dt) {
+    var d = e.d, L = this.level, h = this.hero, enraged = e.hp < e.maxhp * 0.5, f = L.floor;
+    if (this.cut) return;
+    if (enraged && !e.raged) {
+      e.raged = true; e.summonT = 0; this.shake = 0.5; Sfx.play('roar');
+      this.text(e.x, f.top - 330, 'Enough! Witness true darkness!', '#d8b8ff', 28, 2.2);
+    }
+    var A = L.room + 190, B = L.room + W - 190, sp = enraged ? 1.4 : 1;
+    e.summonT -= dt;
+    e.dizzy = e.state === 'dizzy';
+    if (e.state === 'float') {
+      e.cd -= dt * sp;
+      var tx = clamp(h.x + (e.x < h.x ? -210 : 210), A, B);
+      e.x += clamp((tx - e.x) * 1.2, -d.spd, d.spd) * dt;
+      e.y += clamp(h.y - e.y, -40, 40) * dt;
+      e.lift += (e.hover - e.lift) * Math.min(1, dt * 1.6);
+      e.face = h.x > e.x ? 1 : -1;
+      if (e.cd <= 0 && e.lift < 200) this.sorcererNext(e, enraged);
+    } else if (e.state === 'vanish') {
+      e.alpha = Math.max(0, 1 - e.t / 0.4);
+      if (e.t >= 0.4) { e.x = e.nx; e.y = e.ny; e.lift = e.nl; e.state = 'appear'; e.t = 0; e.face = h.x > e.x ? 1 : -1; this.addFx('swirl', e.x, e.y - e.lift - 120, 1.0, 0.4); }
+    } else if (e.state === 'appear') {
+      e.alpha = Math.min(1, e.t / 0.4);
+      if (e.t >= 0.4) { e.alpha = 1; e.state = e.next; e.t = 0; e.hitDone = false; e.n = 0; }
+    } else if (e.state === 'bolt') {          // a volley along the ground, from the side
+      e.face = h.x > e.x ? 1 : -1;
+      var nb = enraged ? 5 : 3;
+      if (e.n < nb && e.t > 0.55 + e.n * 0.42) {
+        var ty = e.n === 0 ? h.y : rand(f.top, f.bot);
+        this.shots.push({ kind: 'sbolt', x: e.x + e.face * 80, y: ty, vx: e.face * 560, life: 2.8, team: 'enemy', dmg: d.atk * 0.7, hit: [] });
+        e.n++; Sfx.play('fire');
+      }
+      if (e.t > 0.55 + nb * 0.42 + 0.8) this.sorcererIdle(e, enraged);
+    } else if (e.state === 'rain') {          // high above, out of reach: bolts crash down on glowing marks
+      e.x += clamp(h.x - e.x, -1, 1) * 50 * dt;
+      if (!e.hitDone && e.t > 0.6) {
+        e.hitDone = true; Sfx.play('warn');
+        var tg = this.alive(), extra = enraged ? 4 : 2;
+        for (var i = 0; i < tg.length; i++) this.marks.push({ x: tg[i].x, y: tg[i].y, rx: 80, ry: 26, life: 1.0, max: 1.0, color: '190,90,255', sbolt: true });
+        for (var j = 0; j < extra; j++) {
+          var mx = rand(L.room + 80, L.room + W - 80), dl = 1.3 + j * 0.3;
+          this.marks.push({ x: mx, y: rand(f.top, f.bot), rx: 80, ry: 26, life: dl, max: dl, color: '190,90,255', sbolt: true });
+        }
+      }
+      if (e.t > 2.6) { this.sorcererIdle(e, enraged); e.cd += 0.6; }    // floats back down into reach
+    } else if (e.state === 'energy') {        // a vortex opens under a hero
+      e.face = h.x > e.x ? 1 : -1;
+      if (!e.hitDone && e.t > 0.5) {
+        e.hitDone = true; Sfx.play('fire');
+        this.marks.push({ x: h.x, y: h.y, rx: 115, ry: 36, life: 0.9, max: 0.9, color: '150,60,230', energy: true });
+      }
+      if (e.t > 1.3) this.sorcererIdle(e, enraged);
+    } else if (e.state === 'summon') {
+      if (!e.hitDone && e.t > 0.6) {
+        e.hitDone = true; Sfx.play('roar');
+        var have = this.enemies.filter(function (q) { return q.type === 'shade' && q.state !== 'dead'; }).length, k = Math.min(5 - have, enraged ? 4 : 3);
+        for (var s2 = 0; s2 < k; s2++) {
+          var sh = this.spawnAt('shade', clamp(e.x + (s2 - (k - 1) / 2) * 150, L.room + 60, L.room + W - 60), rand(f.top, f.bot));
+          sh.state = 'chase'; sh.cd = rand(1.0, 2.0); this.addFx('swirl', sh.x, sh.y - 60, 0.7, 0.4);
+        }
+        this.text(e.x, e.y - e.lift - 290, 'Rise, shadows!', '#d8b8ff', 26, 1.4);
+      }
+      if (e.t > 1.4) this.sorcererIdle(e, enraged);
+    } else if (e.state === 'void') {          // a ring of darkness around him – then the blast. Get out (jump to another stone) or dash!
+      e.lift += (40 - e.lift) * Math.min(1, dt * 3);
+      if (!e.hitDone && e.t > 0.3) {
+        e.hitDone = true; Sfx.play('warn');
+        this.marks.push({ x: e.x, y: (f.top + f.bot) / 2, rx: 330, ry: 70, life: 1.5, max: 1.5, color: '120,40,200', voidblast: true });
+        this.text(e.x, f.top - 330, 'The void hungers!', '#d8b8ff', 28, 1.6);
+      }
+      if (e.t > 2.0) { e.state = 'dizzy'; e.t = 0; this.text(e.x, f.top - 200, 'Dazed! Strike now!', '#ffe27a', 26, 1.6); }
+    } else if (e.state === 'dizzy') {
+      e.lift += (16 - e.lift) * Math.min(1, dt * 3);
+      if (e.t > (enraged ? 2.6 : 3.4)) this.sorcererIdle(e, enraged);
+    }
+    e.x = clamp(e.x, A, B); e.y = clamp(e.y, f.top, f.bot);
+  },
+  sorcererNext: function (e, enraged) {
+    var L = this.level, h = this.hero, A = L.room + 190, B = L.room + W - 190, mid = L.room + W / 2, f = L.floor;
+    var shades = this.enemies.filter(function (q) { return q.type === 'shade' && q.state !== 'dead'; }).length;
+    var act, r = Math.random();
+    if (e.summonT <= 0 && shades < 2) { act = 'summon'; e.summonT = enraged ? 11 : 16; }
+    else if (r < 0.34) act = 'bolt';
+    else if (r < 0.6) act = 'rain';
+    else if (r < 0.8 || e.last === 'void') act = 'energy';
+    else act = 'void';
+    e.last = act;
+    if (act === 'bolt') this.sorcererBlink(e, h.x < mid ? B : A, h.y, 55, act);
+    else if (act === 'rain') this.sorcererBlink(e, clamp(h.x, A, B), (f.top + f.bot) / 2, 330, act);
+    else if (act === 'void') {
+      var mx = 0, al = this.alive(); al.forEach(function (q) { mx += q.x; }); mx = al.length ? mx / al.length : mid;
+      this.sorcererBlink(e, clamp(mx + rand(-80, 80), A, B), (f.top + f.bot) / 2, 60, act);
+    } else { e.state = act; e.t = 0; e.hitDone = false; e.n = 0; }
+  },
+  sorcererBlink: function (e, x, y, lift, act) {
+    e.state = 'vanish'; e.t = 0; e.nx = x; e.ny = y; e.nl = lift; e.next = act; Sfx.play('dash');
+    this.addFx('swirl', e.x, e.y - e.lift - 120, 1.0, 0.4);
+  },
+  sorcererIdle: function (e, enraged) { e.state = 'float'; e.t = 0; e.cd = enraged ? rand(0.9, 1.5) : rand(1.5, 2.3); e.hover = rand(80, 115); },
+
   spawn: function (type) {
     var d = MOBS[type], f = this.level.floor;
     var side = Math.random() < 0.5 ? -1 : 1;
-    var y = rand(f.top + 20, f.bot - 10);
-    if (d.boss) { side = this.heroes[0].x < W / 2 ? 1 : -1; y = (f.top + f.bot) / 2; }
+    var y = this.level.scroll ? rand(f.top, f.bot) : rand(f.top + 20, f.bot - 10);
+    if (d.boss) { side = this.heroes[0].x < this.camX + W / 2 ? 1 : -1; y = (f.top + f.bot) / 2; }
     var xr = this.floorX(y);
     // tougher with a bigger party (companions count a little less than players)
     var n = this.players().length + (this.heroes.length - this.players().length) * 0.75;
@@ -454,7 +753,12 @@ var G = {
   // updates this.hero (the caller sets it); its player's controls are h.inp
   updateHero: function (dt) {
     var h = this.hero, P = h.inp, C = CLASSES[h.cls], melee = !!C.melee;
-    if (h.ai) AI.think(h, dt);      // companions: the AI fills in their controls
+    if (this.cut) {                 // cut-scene: nobody takes orders; heroes walk to their marks
+      P = this.cutInp || (this.cutInp = new PlayerInput());
+      P.held = {}; P.prev = {}; P.x = 0; P.y = 0;
+      if (h.cutX !== undefined && Math.abs(h.cutX - h.x) > 10 && (h.state === 'idle' || h.state === 'walk')) { P.x = h.cutX > h.x ? 0.5 : -0.5; P.y = clamp((h.cutY - h.y) / 30, -0.5, 0.5); }
+      else if (h.state === 'idle' || h.state === 'walk') { if (h.state === 'walk') { h.state = 'idle'; h.anim = 0; } h.face = 1; }
+    } else if (h.ai) AI.think(h, dt);      // companions: the AI fills in their controls
     h.t += dt; h.anim += dt;
     h.px = h.x; h.py = h.y;
     h.inv = Math.max(0, h.inv - dt);
@@ -462,11 +766,23 @@ var G = {
     if (h.state !== 'dead') h.mp = Math.min(h.maxmp, h.mp + C.regen * dt);
 
     var free = h.state === 'idle' || h.state === 'walk';
+    if (h.state === 'fall') {       // dropping into the void
+      h.fallV = (h.fallV || 0) + 1800 * dt; h.fallY = (h.fallY || 0) + h.fallV * dt;
+      if (h.t > 0.9) {
+        h.hp = 0; h.state = 'dead'; h.t = 0; h.anim = 0; h.reviveT = 0; h.fell = true;
+        if (this.heroes.length > 1 && this.alive().length) this.text(h.x, this.level.floor.top - 160, CLASSES[h.cls].name + ' fell into the abyss!', '#ff9a7a', 26, 1.6);
+      }
+      return;
+    }
     if (h.state === 'dead') {
       // with a partner still standing, a fallen hero gets back up after a while
       if (this.alive().length) {
         h.reviveT = (h.reviveT || 0) + dt;
         if (h.reviveT > 8) {
+          if (h.fell || this.islandAt(h.x) < 0) {      // lost to the void: comes back next to a partner
+            var buddy = this.alive()[0];
+            h.x = this.safeX(buddy.x - 60 * buddy.face, this.islandAt(buddy.x)); h.y = buddy.y; h.fell = false; h.fallY = 0;
+          }
           this.resetHero(h); h.hp = Math.round(h.maxhp * 0.5); h.inv = 2;
           this.text(h.x, h.y - 150, 'Back on my feet!', '#9fe8ff', 26); this.addFx('star', h.x, h.y - 60, 1.0, 0.6); Sfx.play('potion');
         }
@@ -565,6 +881,16 @@ var G = {
       if (h.t > (h.down ? 0.9 : 0.32)) { h.state = 'idle'; h.anim = 0; }
     }
     this.clampFloor(h);
+    // floating islands: walking, dashing or landing a jump over the void means falling.
+    // Attack lunges, being knocked back (and a companion's misstep) stop at the edge instead.
+    if (this.level.islands && h.state !== 'jump' && this.islandAt(h.x) < 0) {
+      if (!(h.state === 'walk' || h.state === 'idle' || h.state === 'dash') || h.ai || this.cut) { var k = this.islandAt(h.px, 40); h.x = this.safeX(h.x, k >= 0 ? k : undefined); h.kx = 0; }
+      else {
+        h.state = 'fall'; h.t = 0; h.fallV = -120; h.fallY = 0; h.inv = 0;
+        Sfx.play('die'); this.shake = Math.max(this.shake, 0.2);
+        if (!h.ai) Net.send({ m: 'buzz', ms: 200 }, h.slot);
+      }
+    }
   },
 
   heroDash: function () {
@@ -635,7 +961,7 @@ var G = {
     }
     var R = 260;
     for (var j = 0; j < this.enemies.length; j++) {
-      var e = this.enemies[j]; if (e.state === 'dead' || e.state === 'enter') continue;
+      var e = this.enemies[j]; if (!this.hittable(e)) continue;
       var dx = e.x - h.x, dy = (e.y - h.y) * 2;
       if (Math.sqrt(dx * dx + dy * dy) < R + e.d.r) this.damageEnemy(e, this.skillMult('sk2', h), dx >= 0 ? 1 : -1, 420, true);
     }
@@ -658,7 +984,7 @@ var G = {
     this.fx.push({ sheet: 'lyra_fx', anim: 'circle', x: h.x, y: h.y + 40, vx: 0, vy: 0, life: 0.6, max: 0.6, scale: 1.2, grow: 0.6 });
     var R = 250;
     for (var j = 0; j < this.enemies.length; j++) {
-      var e = this.enemies[j]; if (e.state === 'dead' || e.state === 'enter') continue;
+      var e = this.enemies[j]; if (!this.hittable(e)) continue;
       var dx = e.x - h.x, dy = (e.y - h.y) * 2;
       if (Math.sqrt(dx * dx + dy * dy) < R + e.d.r) this.damageEnemy(e, this.skillMult('sk2', h), dx >= 0 ? 1 : -1, 380, true);
     }
@@ -687,7 +1013,7 @@ var G = {
     this.addFx('spikes', h.x, h.y + 5, 1.1, 0.5);
     var R = 240;
     for (var j = 0; j < this.enemies.length; j++) {
-      var e = this.enemies[j]; if (e.state === 'dead' || e.state === 'enter') continue;
+      var e = this.enemies[j]; if (!this.hittable(e)) continue;
       var dx = e.x - h.x, dy = (e.y - h.y) * 2;
       if (Math.sqrt(dx * dx + dy * dy) < R + e.d.r) this.damageEnemy(e, this.skillMult('sk2', h), dx >= 0 ? 1 : -1, 380, true);
     }
@@ -700,6 +1026,10 @@ var G = {
       var e = this.enemies[i]; if (e.state === 'dead' || e.state === 'enter') continue;
       var dx = (e.x - h.x) * h.face, dy = Math.abs(e.y - h.y);
       if (dx > -30 && dx < range + e.d.r && dy < depth + e.d.r * 0.35) {
+        if (!this.hittable(e)) {
+          if (e.d.boss && (!this.highT || this.time - this.highT > 1.2)) { this.highT = this.time; this.text(e.x, h.y - 170, 'Out of reach!', '#d8b8ff', 22); }
+          continue;
+        }
         this.damageEnemy(e, mult, h.face, knock, false); any = true;
       }
     }
@@ -714,6 +1044,7 @@ var G = {
     }
     var crit = Math.random() < h.crit;
     if (CLASSES[h.cls].fury && h.hp < h.maxhp * 0.5) mult *= 1.25;     // Kael's Fury
+    if (e.dizzy) mult *= 1.3;                                              // a dazed Sorcerer takes more
     var dmg = Math.max(1, Math.round(h.atk * mult * rand(0.9, 1.1) * (crit ? 1.8 : 1) - e.d.def * 0.5));
     e.hp -= dmg; e.flash = 0.15;
     if (!e.d.boss && !e.d.heavy) { e.kx = dir * knock; if (e.state !== 'attack') { e.state = 'hurt'; e.t = 0; } }
@@ -737,7 +1068,16 @@ var G = {
       this.shake = 0.5;
     }
     if (e.d.boss) { this.shake = 0.8; this.boss = null; Sfx.play('boom'); }
-    if (!e.d.boss && Math.random() < 0.14) this.drops.push({ x: e.x, y: e.y, t: 0 });
+    if (e.d.ai === 'sorcerer') {       // the arena falls silent: his shades fade, the music plays its ending
+      e.lift = e.lift || 0; e.alpha = 1;
+      this.enemies.forEach(function (q) { if (q.type === 'shade' && q.state !== 'dead') { q.state = 'dead'; q.t = 0; } });
+      this.marks = []; this.shots = this.shots.filter(function (q) { return q.team !== 'enemy'; });
+      this.text(e.x, this.level.floor.top - 300, 'No… the void… was mine…', '#d8b8ff', 28, 2.4);
+      this.phase = 'won'; this.done = true; this.clearT = 5.0;
+      this.showBanner('Victory!', 'The Dark Sorcerer is defeated');
+      if (typeof Music !== 'undefined') Music.endBoss();
+    }
+    if (!e.d.boss && Math.random() < 0.14 && this.islandAt(e.x) >= 0) this.drops.push({ x: e.x, y: e.y, t: 0 });
   },
 
   spawnAt: function (type, x, y) {
@@ -768,7 +1108,7 @@ var G = {
   // kind: 'meteor' (from above: jumping does not help) or 'air' (flying monster)
   hurtHero: function (raw, fromX, knockdown, element, kind) {
     var h = this.hero;
-    if (h.inv > 0 || h.state === 'dead') return;
+    if (h.inv > 0 || h.state === 'dead' || h.state === 'fall' || this.cut) return;
     if (h.state === 'dash' || (h.air && kind !== 'meteor' && kind !== 'air')) {
       if (!h.evadeT || this.time - h.evadeT > 0.4) { this.text(h.x, h.y - 140, 'Evade!', '#9fe8ff', 26); h.evadeT = this.time; }
       return;
@@ -798,6 +1138,7 @@ var G = {
 
   // ------------------------------------------------------------ enemies
   enemyHeight: function (e) {
+    if (e.d.ai === 'sorcerer') return 230 * e.d.scale + (e.lift || 0);
     var anim = e.d.slime || e.d.dragon || e.d.anims || e.d.full ? 'idle' : e.d.img;
     return Assets.size(e.d.sheet, anim).h * e.d.scale * this.depthScale(e.y);
   },
@@ -823,6 +1164,7 @@ var G = {
     }
     if (e.state === 'hurt') { if (e.t > 0.3) { e.state = 'chase'; e.t = 0; } this.clampFloor(e); return; }
 
+    if (d.ai === 'sorcerer') return this.updateSorcerer(e, dt);
     if (d.ai === 'king') return this.updateKing(e, dt, dx, dy);
     if (d.ai === 'dragon') return this.updateDragon(e, dt, dx, dy);
     if (d.ai === 'colossus') return this.updateColossus(e, dt, dx, dy);
@@ -1053,7 +1395,7 @@ var G = {
             Sfx.play('hit');
           }
           for (var v = 0; v < this.enemies.length; v++) {
-            var ev = this.enemies[v]; if (ev.state === 'dead' || ev.state === 'enter') continue;
+            var ev = this.enemies[v]; if (!this.hittable(ev)) continue;
             var vx = s.x - ev.x, vy = s.y - ev.y, vd = Math.sqrt(vx * vx + vy * vy * 4);
             if (vd < (s.rain ? s.R : 230) + ev.d.r) {
               if (!s.rain && !ev.d.boss && !ev.d.heavy && vd > 20) { ev.x += vx / vd * 260 * dt; ev.y += vy / vd * 120 * dt; }
@@ -1065,7 +1407,7 @@ var G = {
           if (s.kind === 'gale' && (s.trail -= dt) <= 0) { s.trail = 0.05; this.fx.push({ sheet: 'aelric_fx', anim: 'leaves', x: s.x, y: s.y - 30, vx: -s.vx * 0.1, vy: rand(-30, 30), life: 0.3, max: 0.3, scale: 0.35 }); }
           for (var j = 0; j < this.enemies.length; j++) {
             var e = this.enemies[j];
-            if (e.state === 'dead' || e.state === 'enter' || s.hit.indexOf(e) >= 0) continue;
+            if (!this.hittable(e) || s.hit.indexOf(e) >= 0) continue;
             if (Math.abs(e.x - s.x) < 50 + e.d.r * 0.6 && Math.abs(e.y - s.y) < 50 + e.d.r * 0.3) {
               var single = s.kind === 'orb' || s.kind === 'harrow';
               s.hit.push(e); this.damageEnemy(e, s.dmg, s.vx > 0 ? 1 : -1, single ? 90 : 200, !single);
@@ -1074,15 +1416,28 @@ var G = {
             }
           }
         }
+      } else if (s.kind === 'svortex') {
+        // the Sorcerer's vortex: pulls heroes in (never over an edge) and hurts those near its centre
+        s.tick -= dt; var hitV = s.tick <= 0; if (hitV) s.tick = 0.5;
+        for (var vh = 0; vh < hs.length; vh++) {
+          var hv = hs[vh]; if (hv.state === 'dead' || hv.state === 'fall' || hv.state === 'dash' || hv.state === 'jump') continue;
+          var px = s.x - hv.x, py = s.y - hv.y, pd = Math.sqrt(px * px + py * py * 4);
+          if (pd < 250 && pd > 14 && s.life > 0.3) {
+            var nx = hv.x + px / pd * 120 * dt;
+            if (this.islandAt(nx) >= 0) hv.x = nx;
+            hv.y += py / pd * 50 * dt;
+          }
+          if (hitV && pd < 105 && s.life > 0.3) { this.hero = hv; this.hurtHero(s.dmg, s.x, false, null, 'air'); }
+        }
       } else {
         for (var hi = 0; hi < hs.length; hi++) {
           var h = hs[hi];
-          if (h.state !== 'dead' && Math.abs(h.x - s.x) < 34 && Math.abs(h.y - s.y) < 36) {
+          if (h.state !== 'dead' && h.state !== 'fall' && Math.abs(h.x - s.x) < 34 && Math.abs(h.y - s.y) < 36) {
             this.hero = h; this.hurtHero(s.dmg, s.x - s.vx, false, s.element); if (h.state !== 'dash' && !h.air) s.life = 0;
           }
         }
       }
-      if (s.life <= 0 || s.x < -100 || s.x > W + 100) {
+      if (s.life <= 0 || s.x < this.camX - 100 || s.x > this.camX + W + 100) {
         if (s.kind === 'mob' && Assets.sheets[s.sheet] && Assets.sheets[s.sheet].anims.impact) {     // the monster's own impact art
           var nf = Assets.frames(s.sheet, 'impact');
           this.fx.push({ sheet: s.sheet, anim: 'impact', x: s.x, y: s.y - 20 - (s.lift || 0), life: 0.12 * nf + 0.1, max: 0.12 * nf + 0.1, scale: 0.7, frames: nf, flip: s.vx < 0 });
@@ -1094,7 +1449,17 @@ var G = {
     for (var m = this.marks.length - 1; m >= 0; m--) {
       var k = this.marks[m]; k.life -= dt;
       if (k.life <= 0) {
-        if (k.meteor || k.spikes) {
+        if (k.sbolt || k.voidblast) {
+          var sd = MOBS.sorcerer;
+          if (k.sbolt) { this.fx.push({ sheet: 'lyra_fx', anim: 'burst', x: k.x, y: k.y - 20, life: 0.3, max: 0.3, scale: 0.7 }); this.addFx('swirl', k.x, k.y, 0.7, 0.35); this.shake = Math.max(this.shake, 0.2); Sfx.play('boom'); }
+          else { this.fx.push({ sheet: 'sorcerer', anim: 'voidfx', x: k.x, y: k.y + 120, life: 0.7, max: 0.7, scale: 1.2, grow: 1.4 }); this.shake = 0.7; Sfx.play('boom'); Sfx.play('fire'); }
+          for (var sh2 = 0; sh2 < hs.length; sh2++) {
+            var hb = hs[sh2], bdx = (hb.x - k.x) / (k.rx + 15), bdy = (hb.y - k.y) / (k.ry + 20);
+            if (bdx * bdx + bdy * bdy < 1) { this.hero = hb; this.hurtHero(sd.atk * (k.sbolt ? 0.75 : 1.3), k.x, !k.sbolt || hb.hp < hb.maxhp * 0.3, null, 'meteor'); }
+          }
+        } else if (k.energy) {
+          this.shots.push({ kind: 'svortex', x: k.x, y: k.y, vx: 0, life: 2.6, max: 2.6, team: 'enemy', dmg: MOBS.sorcerer.atk * 0.32, hit: [], tick: 0.3 });
+        } else if (k.meteor || k.spikes) {
           if (k.meteor) {
             this.addFx('swirl', k.x, k.y, 0.8, 0.4);
             this.fx.push({ sheet: 'fx', anim: 'meteor', x: k.x, y: k.y, vx: 0, vy: 0, life: 0.35, max: 0.35, scale: 1.4 });
@@ -1168,7 +1533,8 @@ var G = {
     this.separate();
     this.updateShots(dt);
     this.hero = this.heroes[0];
-    if (this.level.town) Town.update(dt); else this.updateWaves(dt);
+    if (this.level.scroll) { this.updateCamera(dt); this.updateScroll(dt); }
+    else if (this.level.town) Town.update(dt); else this.updateWaves(dt);
     // everyone down: game over
     if (!this.level.town && !this.alive().length) {
       this.overT = (this.overT || 0) + dt;
@@ -1180,8 +1546,18 @@ var G = {
   draw: function (ctx) {
     ctx.save();
     if (this.shake > 0) ctx.translate(rand(-1, 1) * this.shake * 14, rand(-1, 1) * this.shake * 10);
-    var bg = Assets.images.bg;
-    if (bg) ctx.drawImage(bg, -10, -10, W + 20, H + 20);
+    var L = this.level, cx = L.scroll ? Math.round(this.camX) : 0;
+    if (L.tiles) {       // side-scrolling: only the background tiles in view
+      ctx.fillStyle = '#120a1c'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      for (var ti = Math.floor(cx / L.tileW); ti <= Math.floor((cx + W) / L.tileW) && ti < L.tiles; ti++) {
+        var tim = Assets.images['bg' + ti];
+        if (tim) ctx.drawImage(tim, ti * L.tileW - cx, 0);
+      }
+    } else {
+      var bg = Assets.images.bg;
+      if (bg) ctx.drawImage(bg, -10, -10, W + 20, H + 20);
+    }
+    ctx.translate(-cx, 0);
 
     // telegraphs on the ground
     for (var m = 0; m < this.marks.length; m++) {
@@ -1191,6 +1567,10 @@ var G = {
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.ellipse(k.x, k.y, k.rx, k.ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(k.x, k.y, k.rx * p, k.ry * p, 0, 0, Math.PI * 2); ctx.fill();
+      if (k.sbolt && k.life < 0.4) {      // the bolt falling from the Sorcerer's height
+        ctx.save(); ctx.translate(k.x, k.y - 30 - k.life / 0.4 * 640); ctx.rotate(Math.PI / 2);
+        Assets.draw(ctx, 'sorcerer', 'shot', 0, 40, 0, false, 0.65); ctx.restore();
+      }
     }
     // potions on the ground
     var pot = Assets.images.potion;
@@ -1255,6 +1635,11 @@ var G = {
         ctx.fillStyle = '#dfe6ea'; ctx.beginPath(); ctx.moveTo(sh.x + dir * 14, ay2); ctx.lineTo(sh.x - dir * 2, ay2 - 7); ctx.lineTo(sh.x - dir * 2, ay2 + 7); ctx.fill();
         ctx.fillStyle = '#7dc142'; ctx.beginPath(); ctx.moveTo(sh.x - dir * 34, ay2); ctx.lineTo(sh.x - dir * 50, ay2 - 8); ctx.lineTo(sh.x - dir * 44, ay2); ctx.lineTo(sh.x - dir * 50, ay2 + 8); ctx.fill();
       }
+      else if (sh.kind === 'sbolt') Assets.draw(ctx, 'sorcerer', 'shot', 0, sh.x, sh.y - 60, sh.vx < 0, 0.62, fade);
+      else if (sh.kind === 'svortex') {
+        ctx.save(); ctx.translate(sh.x, sh.y - 8); ctx.scale(1, 0.42); ctx.rotate(this.time * 5);
+        Assets.draw(ctx, 'sorcerer', 'vortex', 0, 0, 116, false, 1.05, Math.min(1, sh.life * 2, (sh.max - sh.life) * 4)); ctx.restore();
+      }
       else if (sh.kind === 'shard') Assets.draw(ctx, 'frostgolem', 'shard', 0, sh.x, sh.y - 40, sh.vx < 0, 0.8, fade);
       else { // arrow
         ctx.strokeStyle = '#f3e6c8'; ctx.lineWidth = 4; ctx.beginPath();
@@ -1279,6 +1664,7 @@ var G = {
     ctx.globalAlpha = 1;
     if (this.level.town) Town.draw(ctx);
     ctx.restore();
+    if (L.scroll) this.drawScrollHud(ctx);
     this.drawHud(ctx);
   },
 
@@ -1294,6 +1680,18 @@ var G = {
       ctx.beginPath(); ctx.ellipse(h.x, h.y + 2, 44 * s, 12 * s, 0, 0, Math.PI * 2); ctx.lineWidth = h.ai ? 2 : 3; ctx.stroke();
     }
     if (h.inv > 0 && h.state !== 'hurt' && h.state !== 'dead' && Math.floor(h.inv * 14) % 2) return;
+    if (h.state === 'fall') {       // tumbling into the void
+      Assets.draw(ctx, sheet, 'hurt', L.down[0], h.x, h.y + (h.fallY || 0), h.face < 0, s * Math.max(0.4, 1 - h.t * 0.5), Math.max(0, 1 - h.t / 0.9));
+      return;
+    }
+    if (h.state === 'dead' && h.fell) {   // lost to the void: only the countdown shows, at the edge
+      if (this.alive().length) {
+        ctx.font = 'bold 20px Georgia'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,15,5,0.9)';
+        var ft = C.name + ' back in ' + Math.ceil(Math.max(0, 8 - (h.reviveT || 0))) + 's', fx0 = this.alive()[0];
+        ctx.strokeText(ft, fx0.x, fx0.y - 190); ctx.fillStyle = '#9fe8ff'; ctx.fillText(ft, fx0.x, fx0.y - 190);
+      }
+      return;
+    }
     switch (h.state) {
       case 'idle': anim = 'idle'; idx = Math.floor(h.anim * 6) % 5; break;
       case 'walk':
@@ -1327,7 +1725,26 @@ var G = {
     if (e.flash > 0 && Math.floor(e.flash * 40) % 2) alpha *= 0.35;
     var y = e.y, flip;
 
-    if (d.slime) {
+    if (d.ai === 'sorcerer') {
+      var sa = 'idle', sf = 0, bob = e.state === 'dead' ? 0 : Math.sin(e.anim * 2.2) * 9, sl = (e.lift || 0) + bob;
+      if (e.state === 'dead') { sa = 'defeat'; sl = (e.lift || 0) * Math.max(0, 1 - e.t * 2); alpha = Math.min(1, alpha * 2.5); }
+      else if (e.state === 'float' || e.state === 'vanish' || e.state === 'appear') { if ((e.mv || 0) > 30 || e.state !== 'float') { sa = 'move'; sf = Math.floor(e.anim * 6) % 3; } }
+      else if (e.state === 'bolt') sa = 'bolt';
+      else if (e.state === 'rain' || e.state === 'void') sa = 'void';
+      else if (e.state === 'energy') sa = 'energy';
+      else if (e.state === 'summon') sa = 'summon';
+      else if (e.state === 'dizzy') sa = 'hurt';
+      alpha *= e.alpha === undefined ? 1 : e.alpha;
+      ctx.globalAlpha = Math.max(0, alpha) * 0.8;
+      this.shadow(ctx, e.x, e.y, d.r * Math.max(0.35, 1 - sl / 450));
+      ctx.globalAlpha = 1;
+      if (e.state === 'void' && e.t < 2.0) Assets.draw(ctx, 'sorcerer', 'voidfx', 0, e.x, e.y - sl - 40, false, 0.2 + e.t * 0.35, alpha * Math.min(1, e.t * 2) * 0.8);
+      Assets.draw(ctx, 'sorcerer', sa, sf, e.x, e.y - sl, e.face !== d.face, s, alpha);
+      if (e.state !== 'dead' && sl >= 150 && e.alpha > 0.5) {     // high above: out of reach
+        ctx.font = 'italic 18px Georgia'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(216,184,255,0.85)';
+        ctx.fillText('out of reach', e.x, e.y - sl + 26);
+      }
+    } else if (d.slime) {
       var anim = 'walk', idx = Math.floor(e.anim * 8) % 4;
       if (e.state === 'dead') { anim = 'defeat'; idx = Math.min(2, Math.floor(e.t * 5)); alpha = Math.min(1, alpha * 2); }
       else if (e.state === 'hurt') { anim = 'hurt'; idx = e.t < 0.15 ? 0 : 1; }
@@ -1437,7 +1854,7 @@ var G = {
     var h = this.heroes[0];
     // area + wave (top right)
     ctx.textAlign = 'right'; ctx.font = 'bold 26px Georgia, serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,15,5,0.85)';
-    var waveTxt = this.level.town ? Town.objective() : this.wave >= 0 ? 'Wave ' + Math.min(this.wave + 1, this.level.waves.length) + ' / ' + this.level.waves.length : '';
+    var waveTxt = this.level.town ? Town.objective() : this.level.scroll ? this.scrollText() : this.wave >= 0 ? 'Wave ' + Math.min(this.wave + 1, this.level.waves.length) + ' / ' + this.level.waves.length : '';
     // with three or more panels the area text moves below them when it would run into the last one
     var tw = ctx.measureText(this.level.name).width; ctx.font = '20px Georgia, serif'; tw = Math.max(tw, ctx.measureText(waveTxt).width);
     var panelEnd = two ? (n - 1) * step + 475 * sc : 475, ty = panelEnd + 16 > W - 30 - tw ? Math.round(140 * sc) : 0;
@@ -1463,7 +1880,7 @@ var G = {
     // boss bar
     var b = this.boss;
     if (b && b.state !== 'dead' && b.state !== 'enter') {
-      var bw = 620, bx = (W - bw) / 2, by = 150;
+      var sideView = this.level.scroll, bw = sideView ? 520 : 620, bx = (W - bw) / 2, by = sideView ? H - 44 : 150;   // side view: he flies high, so the bar sits at the bottom
       ctx.fillStyle = 'rgba(30,15,5,0.85)'; this.round(ctx, bx - 6, by - 6, bw + 12, 34, 10); ctx.fill();
       ctx.fillStyle = '#7a1a1a'; ctx.fillRect(bx, by, bw, 22);
       ctx.fillStyle = '#e8462f'; ctx.fillRect(bx, by, bw * b.hp / b.maxhp, 22);
@@ -1480,6 +1897,57 @@ var G = {
       ctx.fillText(bn.title, W / 2, H / 2 + 5);
       ctx.font = 'italic 24px Georgia, serif'; ctx.fillStyle = '#e8d3a8'; ctx.fillText(bn.sub, W / 2, H / 2 + 38);
       ctx.globalAlpha = 1;
+    }
+  },
+
+  // side-scrolling extras (screen space): the GO arrow, the heroes' name cards, the darkness before the boss
+  scrollText: function () {
+    var L = this.level;
+    if (this.phase === 'fight') return 'Wave ' + Math.max(1, this.wave + 1) + ' / ' + L.waves.length + '  ·  Cavern ' + (this.seg + 1) + ' / ' + L.segs.length;
+    if (this.phase === 'walk') return this.seg < L.segs.length ? 'Press on →' : 'Jump across the floating stones →';
+    return 'The Godless Arena';
+  },
+  drawScrollHud: function (ctx) {
+    var cx = this.camX, sc = this.scene, t = this.time;
+    if (this.phase === 'walk' && !this.cut) {
+      var a = 0.55 + 0.45 * Math.sin(t * 6), x = W - 120, y = H / 2 - 40;
+      ctx.globalAlpha = a; ctx.fillStyle = '#ffe9b8'; ctx.strokeStyle = 'rgba(40,20,5,0.9)'; ctx.lineWidth = 5;
+      ctx.font = 'bold 46px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.strokeText('GO', x, y); ctx.fillText('GO', x, y);
+      ctx.beginPath(); ctx.moveTo(x - 40, y + 18); ctx.lineTo(x + 26, y + 18); ctx.lineTo(x + 26, y + 4); ctx.lineTo(x + 58, y + 34);
+      ctx.lineTo(x + 26, y + 64); ctx.lineTo(x + 26, y + 50); ctx.lineTo(x - 40, y + 50); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (!sc) return;
+    if (sc.step === 'gather') {       // name cards over each hero as they step up
+      for (var i = 0; i < this.heroes.length; i++) {
+        var h = this.heroes[i], at = 1.2 + i * 1.1, k = sc.t - at;
+        if (k < 0 || k > 2.6) continue;
+        var al = Math.min(1, k * 4, (2.6 - k) * 3), C = CLASSES[h.cls], px = h.x - cx, py = h.y - 250 - Math.min(1, k * 4) * 12;
+        ctx.globalAlpha = al;
+        ctx.font = 'bold 24px Georgia, serif'; var w1 = ctx.measureText(C.name + ' · ' + C.title).width;
+        ctx.font = 'italic 19px Georgia, serif'; var w2 = ctx.measureText('“' + this.QUOTES[h.cls] + '”').width, bw = Math.max(w1, w2) + 36;
+        px = clamp(px, bw / 2 + 10, W - bw / 2 - 10);
+        ctx.fillStyle = 'rgba(50,30,10,0.85)'; this.round(ctx, px - bw / 2, py - 34, bw, 66, 12); ctx.fill();
+        ctx.strokeStyle = h.ai ? '#8fd48a' : h.slot === 0 ? '#f3c64a' : '#78c8ff'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 24px Georgia, serif'; ctx.fillText(C.name + ' · ' + C.title, px, py - 7);
+        ctx.fillStyle = '#e8d3a8'; ctx.font = 'italic 19px Georgia, serif'; ctx.fillText('“' + this.QUOTES[h.cls] + '”', px, py + 20);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (sc.step === 'talk' || sc.step === 'music') {   // a voice from the dark: two eyes over the far islands
+      var ex = this.level.room + 880 - cx, ey = 250, fade = sc.step === 'music' ? Math.max(0, 1 - sc.t / 2.3) : 1;
+      if (fade > 0) {
+        ctx.globalAlpha = fade;
+        var g = ctx.createRadialGradient(ex, ey, 10, ex, ey, 260);
+        g.addColorStop(0, 'rgba(10,0,20,0.85)'); g.addColorStop(1, 'rgba(10,0,20,0)');
+        ctx.fillStyle = g; ctx.fillRect(ex - 260, ey - 260, 520, 520);
+        var glow = 0.7 + 0.3 * Math.sin(t * 3);
+        ctx.fillStyle = 'rgba(200,120,255,' + glow + ')';
+        ctx.beginPath(); ctx.ellipse(ex - 22, ey, 13, 6, 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ex + 22, ey, 13, 6, -0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
     }
   },
 

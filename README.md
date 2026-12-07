@@ -98,19 +98,31 @@ not playable yet.
 ## Content
 
 - **Zenithia Town** (hub): talk to Pip, the hooded traveller, Healer Mira (heals you and refills potions) and the
-  castle guard, read the signpost, check the market stall. Leave by the **south bridge** for the Whispering Ruins;
-  the guard opens the **castle gate** to the Sky Temple once the ruins are cleared. After each level you return here.
+  castle guard, read the signpost, check the market stall. **Every level is open from the start**: the **south bridge**
+  leads to the Whispering Ruins, the **castle gate** to the Sky Temple, Frostfall Peaks and the Violet Abyss.
+  The villagers' hints follow the story order (ruins → temple → peaks → abyss). After each level you return here.
   In a level, Options → "Retreat to town" leaves early. The town is built from `art/town.png` by `tools/build_town.py`.
   Meteors and flying enemies can still hit a jumping Zen – dash out of the way instead.
 - **Level 1 – Whispering Ruins** (forest): slimes, poison slimes, wolves, bees, shroomlings and the plant monsters —
   **Sproutlings** (spit seeds), **Snapjaws** (biting flytraps that also spit), **Eye Blooms** (shoot petal bolts),
   **Cactlings** (charge and throw needles) → boss **King Slime** (hops, slams, summons slimes, bursts into slimes).
-- **Level 3 – Frostfall Peaks** (snow, opens after the Sky Temple — the castle gate offers both roads): Gale Spirits
+- **Level 3 – Frostfall Peaks** (snow): Gale Spirits
   (tornadoes that shoot gusts — jump them), Frost Golems → boss **Frost Colossus** (heavy punch, ice spikes that erupt
   under the heroes when the ground glows blue — jump!, ice-shard volleys, calls Gale Spirits).
 - **Level 2 – Sky Temple**: skeletons, bone archers, ghosts, imp bats, dark slimes, stone golem and the demons —
   **Imps** (fast claws and fireballs), **Bat Demons** (fly and cast dark orbs), **Horned Brutes** (big, heavy hits, throw bone
   blades), **Gazers** (floating eyes that charge a beam — get off its line) → boss **Ancient Dragon** (claw, fire breath, meteor rain).
+- **Level 4 – The Violet Abyss** (side-scrolling): a long cave that scrolls as you walk right. The camera stops three
+  times and monsters come from both sides (imps, dark slimes, skeletons, bone archers, ghosts, Bat Demons, Horned Brutes,
+  Gazers); then **GO →**. After the caves the ground breaks up into **floating stones**: jump across the gaps —
+  walking or dashing off an edge drops the hero into the void (dead; with a partner standing they come back next to
+  them after 8 s, alone it is game over). Attack lunges and knockback stop at the edge.
+  The last screen is the **Godless Arena**: the level music fades out, the heroes step up one by one with a name card,
+  a voice from the dark talks to them, the boss music starts and **the Dark Sorcerer** descends. He floats and teleports:
+  bolt volleys along the ground from either side (jump or dash), rising **out of reach** to rain bolts from above on
+  glowing marks (dash or move away), a vortex that pulls heroes in, summoned Shades, and the **void blast** — a huge ring
+  around him (leave it: jump to another stone, or dash at the last moment) — after which he is **dazed** near the ground
+  and takes extra damage. Below half HP he gets faster. When he falls, the boss loop fades and the track's ending plays.
 - EXP and level-ups, crits, potion drops, combo attacks, two skills.
 
 ## Built for TVs (low memory)
@@ -118,7 +130,10 @@ not playable yet.
 - Fixed 1280×720 canvas scaled to the screen; no CSS filters or canvas shadows in the game loop.
 - Each level's background and monster sheets load **once when the level starts** and are released when it ends;
   only the hero, effects and HUD art stay loaded. Backgrounds are 1280×720 JPEGs.
-- Sounds are synthesized (no audio files).
+- Sounds are synthesized. Music (level 4 only) is streamed with an `<audio>` element; only the boss loop
+  (`assets/music/godless_loop.mp3`, mono) is decoded with Web Audio so it can loop a section of the track without a gap.
+  The side-scrolling background is split into 1024-px tiles; only the ones on screen are drawn. Music follows the
+  Sound option and pauses with the menu.
 - PeerJS and the QR generator are bundled in `js/lib/` (no CDN needed).
 
 ## Put it online (GitHub Pages)
@@ -145,7 +160,12 @@ python3 tools/build_aelric_ui.py art assets      # Aelric's character screen art
 python3 tools/build_kael_ui.py art assets        # Kael's character screen art, equipment and skill icons
 python3 tools/build_potion.py art assets         # potion bottle and potion button
 python3 tools/build_sprites.py art assets        # run last: (re)cuts every sprite atlas
+python3 tools/build_abyss.py                     # level 4: cave strip + floating islands (tiles), Dark Sorcerer, portrait
+python3 tools/build_music.py                     # level 4 music (needs ffmpeg): level track, boss track, gapless boss loop
 ```
+
+The boss loop points (152 BPM, 48 bars apart, picked where the music before and after both points sounds most alike)
+and the ending's start are in `tools/build_music.py` and `js/music.js`.
 
 `tools/cutter.py` is the sprite cutter used by `build_sprites.py`. It models the parchment background of each sheet
 (including its stains and the soft ground shadows under the characters), floods it away from the borders, removes
