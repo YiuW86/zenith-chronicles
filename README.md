@@ -197,3 +197,11 @@ The plant and demon sheets (grey checkerboard backgrounds) are handled the same 
 gradient) gets its own background model: glowing effects keep their glow as soft transparency while the character stays solid.
 Figures that touch (cloaks, hair, effects overlapping the next pose) are split at the thinnest column between them. Each animation is aligned on the
 character's head or feet so it doesn't jitter.
+
+### New sprite sheets with AI (ComfyUI)
+
+`tools/comfyui/` is a kit for making new characters in the same painted style with ComfyUI on your own PC:
+a style LoRA trained on `art/` (`make_dataset.py` + kohya sd-scripts settings), OpenPose pose sheets that fix every
+frame's pose and place (`make_poses.py`), ready-made workflows (style only, or style + a reference picture to keep a
+character the same), and `import_sheet.py`, which cuts the result into a game atlas. See
+[tools/comfyui/README.md](tools/comfyui/README.md).

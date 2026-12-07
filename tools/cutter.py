@@ -242,6 +242,7 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012, soft=Fa
                 lo, hi = sl2[1].start, sl2[1].stop
                 if s2[i] < s2.max() * 0.2 and ((sl and lo <= a) or (sr and hi >= b)): sr_.append(i + 1)
             keep = np.array([k_ for k_ in keep if k_ not in sr_])
+        if not len(keep): continue          # only specks in this frame
         sub = np.isin(l2, keep)
         im, (ty, tx) = S.rgba(sub, box, soft)
         if soft:

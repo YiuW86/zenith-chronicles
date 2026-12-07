@@ -1,0 +1,223 @@
+{
+ "1": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "Illustrious-XL-v1.0.safetensors"
+  },
+  "_meta": {
+   "title": "Base model (Illustrious-XL)"
+  }
+ },
+ "2": {
+  "class_type": "LoraLoader",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "clip": [
+    "1",
+    1
+   ],
+   "lora_name": "zcstyle.safetensors",
+   "strength_model": 0.9,
+   "strength_clip": 0.9
+  },
+  "_meta": {
+   "title": "Style LoRA zcstyle"
+  }
+ },
+ "3": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "2",
+    1
+   ],
+   "text": "zcstyle, sprite sheet, character sheet, animation frames, rows, multiple views, chibi, sprite, game sprite, thick dark outline, soft cel shading, painterly, full body, 1girl, solo, knight, silver hair, ponytail, red eyes, white armor, blue cape, spear, parchment background, simple background"
+  },
+  "_meta": {
+   "title": "Prompt (edit the character tags)"
+  }
+ },
+ "4": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "2",
+    1
+   ],
+   "text": "text, labels, letters, watermark, signature, logo, frame, border, grid, lowres, blurry, jpeg artifacts, bad anatomy, extra limbs, extra arms, missing limbs, fused bodies, cropped, realistic, 3d, photo, multiple girls, multiple boys, different characters"
+  },
+  "_meta": {
+   "title": "Negative prompt"
+  }
+ },
+ "5": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "zc_hero_sheet.png"
+  },
+  "_meta": {
+   "title": "Pose sheet (OpenPose)"
+  }
+ },
+ "6": {
+  "class_type": "ControlNetLoader",
+  "inputs": {
+   "control_net_name": "xinsir-controlnet-openpose-sdxl-1.0.safetensors"
+  },
+  "_meta": {
+   "title": "OpenPose ControlNet (SDXL)"
+  }
+ },
+ "7": {
+  "class_type": "ControlNetApplyAdvanced",
+  "inputs": {
+   "positive": [
+    "3",
+    0
+   ],
+   "negative": [
+    "4",
+    0
+   ],
+   "control_net": [
+    "6",
+    0
+   ],
+   "image": [
+    "5",
+    0
+   ],
+   "strength": 0.65,
+   "start_percent": 0.0,
+   "end_percent": 0.8,
+   "vae": [
+    "1",
+    2
+   ]
+  },
+  "_meta": {
+   "title": "Apply poses"
+  }
+ },
+ "8": {
+  "class_type": "EmptyLatentImage",
+  "inputs": {
+   "width": 1536,
+   "height": 1024,
+   "batch_size": 1
+  },
+  "_meta": {
+   "title": "Sheet size (= pose sheet size)"
+  }
+ },
+ "9": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "14",
+    0
+   ],
+   "seed": 1234,
+   "steps": 30,
+   "cfg": 6.0,
+   "sampler_name": "euler_ancestral",
+   "scheduler": "normal",
+   "positive": [
+    "7",
+    0
+   ],
+   "negative": [
+    "7",
+    1
+   ],
+   "latent_image": [
+    "8",
+    0
+   ],
+   "denoise": 1.0
+  },
+  "_meta": {
+   "title": "Sampler"
+  }
+ },
+ "10": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "9",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  },
+  "_meta": {
+   "title": "Decode"
+  }
+ },
+ "11": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "10",
+    0
+   ],
+   "filename_prefix": "zc/sheet_ref"
+  },
+  "_meta": {
+   "title": "Save sheet"
+  }
+ },
+ "12": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "zc_reference.png"
+  },
+  "_meta": {
+   "title": "Reference picture of the character"
+  }
+ },
+ "13": {
+  "class_type": "IPAdapterUnifiedLoader",
+  "inputs": {
+   "model": [
+    "2",
+    0
+   ],
+   "preset": "PLUS (high strength)"
+  },
+  "_meta": {
+   "title": "IP-Adapter loader"
+  }
+ },
+ "14": {
+  "class_type": "IPAdapterAdvanced",
+  "inputs": {
+   "model": [
+    "13",
+    0
+   ],
+   "ipadapter": [
+    "13",
+    1
+   ],
+   "image": [
+    "12",
+    0
+   ],
+   "weight": 0.6,
+   "weight_type": "linear",
+   "combine_embeds": "concat",
+   "start_at": 0.0,
+   "end_at": 0.9,
+   "embeds_scaling": "V only"
+  },
+  "_meta": {
+   "title": "Keep the character (IP-Adapter)"
+  }
+ }
+}

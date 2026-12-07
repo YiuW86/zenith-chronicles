@@ -1,0 +1,41 @@
+# kohya sd-scripts: SDXL style LoRA for Zenith Chronicles.
+# Run from the repository root (see tools/comfyui/README.md):
+#   accelerate launch --num_cpu_threads_per_process 1 <sd-scripts>/sdxl_train_network.py --config_file tools/comfyui/train/train_zcstyle.toml
+# ~132 images x 2 repeats x 10 epochs = about 2600 steps (1-2 h on an RTX 3090/4090, 12 GB+ VRAM).
+
+[model]
+# the base model you will also use in ComfyUI (an eps-prediction SDXL anime model; for a v-prediction
+# model such as NoobAI-XL V-Pred add: v_parameterization = true and zero_terminal_snr = true)
+pretrained_model_name_or_path = "C:/ComfyUI/models/checkpoints/Illustrious-XL-v1.0.safetensors"
+dataset_config = "tools/comfyui/train/dataset.toml"
+
+[network]
+network_module = "networks.lora"
+network_dim = 32
+network_alpha = 16
+network_train_unet_only = true
+
+[optimizer]
+optimizer_type = "AdamW8bit"
+learning_rate = 1e-4
+lr_scheduler = "cosine"
+lr_warmup_steps = 100
+min_snr_gamma = 5
+
+[training]
+max_train_epochs = 10
+save_every_n_epochs = 2
+mixed_precision = "bf16"
+save_precision = "bf16"
+gradient_checkpointing = true
+cache_latents = true
+cache_latents_to_disk = true
+sdpa = true
+no_half_vae = true
+seed = 42
+max_data_loader_n_workers = 2
+
+[output]
+output_dir = "build/lora/out"
+output_name = "zcstyle"
+save_model_as = "safetensors"

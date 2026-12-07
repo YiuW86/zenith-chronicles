@@ -1,0 +1,19 @@
+# kohya sd-scripts dataset for the "zcstyle" LoRA (images + .txt captions from make_dataset.py).
+# Paths are relative to the folder you start training from: the zenith-chronicles repository root.
+[general]
+caption_extension = ".txt"
+shuffle_caption = true
+keep_tokens = 1            # "zcstyle" always stays first
+
+[[datasets]]
+resolution = 1024
+batch_size = 1
+enable_bucket = true
+min_bucket_reso = 512
+max_bucket_reso = 1536
+bucket_reso_steps = 64
+bucket_no_upscale = true   # the 512 px detail crops stay 512 px
+
+  [[datasets.subsets]]
+  image_dir = "build/lora/zcstyle/img"
+  num_repeats = 2
