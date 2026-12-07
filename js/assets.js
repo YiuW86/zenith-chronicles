@@ -35,7 +35,8 @@ var Assets = {
     var ui = ['ctl_sk1', 'ctl_sk2', 'ctl_pot', 'potion'];
     var jobs = ['hero', 'fx', 'portraits', 'lyra', 'lyra_portraits', 'lyra_fx', 'aelric', 'aelric_portraits', 'aelric_fx', 'kael', 'kael_portraits', 'kael_fx'].map(this.sheet, this);
     for (var i = 0; i < ui.length; i++) jobs.push(this.image(ui[i], 'assets/ui/' + ui[i] + '.png'));
-    ['lsk0', 'lsk1', 'ask0', 'ask1', 'ksk0', 'ksk1'].forEach(function (k) { jobs.push(this.image(k, 'assets/ui/cs/' + k + '.png')); }, this);
+    // every skill icon (HUD buttons), keyed by its path
+    for (var c in CLASSES) for (var id in CLASSES[c].skills) jobs.push(this.image(CLASSES[c].skills[id].icon, CLASSES[c].skills[id].icon));
     return Promise.all(jobs);
   },
 

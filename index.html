@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Zenith Chronicles</title>
-<link rel="stylesheet" href="css/game.css?v=0.11">
+<link rel="stylesheet" href="css/game.css?v=0.12">
 </head>
 <body>
 <div id="stage">
@@ -28,7 +28,7 @@
     <p class="press blink" id="press-start">Press ⚔ Attack (or OK on the remote) to start</p>
   </section>
 
-  <!-- Hero select: each player picks a hero (the same hero twice is fine); heroes nobody picks join as companions -->
+  <!-- Hero select: each player picks a different hero; heroes nobody picks fill the free places as companions -->
   <section id="select" class="screen">
     <img class="title-bg" src="assets/bg/title.jpg" alt="">
     <h2 class="sel-title">Choose your hero</h2>
@@ -37,6 +37,14 @@
     <div class="sel-arrow r" data-tap="sel:1">▶</div>
     <p class="sel-help">◀ ▶ choose · ⚔ ready · Menu back<br><small id="sel-comp"></small></p>
     <p class="sel-p2" id="sel-p2"></p>
+  </section>
+
+  <!-- Save slots: continue a saved game or start a new one (js/loot.js: Save) -->
+  <section id="slots" class="screen">
+    <img class="title-bg" src="assets/bg/title.jpg" alt="">
+    <h2 class="sel-title">Choose a save</h2>
+    <div id="slot-list"></div>
+    <p class="sel-help">▲ ▼ choose · ◀ ▶ continue / new game · ⚔ OK · Menu back<br><small>The game saves itself in Zenithia Town.</small></p>
   </section>
 
   <section id="loading" class="screen dark">
@@ -73,6 +81,20 @@
     <p class="cs-hint" id="cs-hint"></p>
   </section>
 
+  <!-- The merchant's shop (js/shop.js) -->
+  <section id="shop" class="screen dim">
+    <div class="shop parchment">
+      <div class="sh-top"><h2>Merchant</h2><span class="sh-gold">Gold <b id="shop-gold">0 g</b></span></div>
+      <p class="sh-who" id="shop-who"></p>
+      <div class="sh-cols">
+        <div class="sh-col"><div id="shop-buyh" class="sh-col-h" data-tap="shop:col:0">Buy</div><div id="shop-buy"></div></div>
+        <div class="sh-col"><div id="shop-sellh" class="sh-col-h" data-tap="shop:col:1">Sell</div><div id="shop-sell"></div></div>
+      </div>
+      <p class="sh-msg" id="shop-msg"></p>
+      <p class="sh-help">◀ ▶ buy / sell · ▲ ▼ choose · ⚔ buy or sell · Menu leave <span class="sh-x" data-tap="shop:close">✕ Leave</span></p>
+    </div>
+  </section>
+
   <section id="over" class="screen dim">
     <div class="center parchment box">
       <h2>The party has fallen…</h2>
@@ -99,20 +121,22 @@
   </section>
 </div>
 
-<script src="js/lib/peerjs.min.js?v=0.11"></script>
-<script src="js/lib/qrcode.js?v=0.11"></script>
-<script src="js/net.js?v=0.11"></script>
-<script src="js/audio.js?v=0.11"></script>
-<script src="js/music.js?v=0.11"></script>
-<script src="js/input.js?v=0.11"></script>
-<script src="js/padlayout.js?v=0.11"></script>
-<script src="js/touch.js?v=0.11"></script>
-<script src="js/assets.js?v=0.11"></script>
-<script src="js/game.js?v=0.11"></script>
-<script src="js/ai.js?v=0.11"></script>
-<script src="js/dialog.js?v=0.11"></script>
-<script src="js/town.js?v=0.11"></script>
-<script src="js/charscreen.js?v=0.11"></script>
-<script src="js/main.js?v=0.11"></script>
+<script src="js/lib/peerjs.min.js?v=0.12"></script>
+<script src="js/lib/qrcode.js?v=0.12"></script>
+<script src="js/net.js?v=0.12"></script>
+<script src="js/audio.js?v=0.12"></script>
+<script src="js/music.js?v=0.12"></script>
+<script src="js/input.js?v=0.12"></script>
+<script src="js/padlayout.js?v=0.12"></script>
+<script src="js/touch.js?v=0.12"></script>
+<script src="js/assets.js?v=0.12"></script>
+<script src="js/game.js?v=0.12"></script>
+<script src="js/loot.js?v=0.12"></script>
+<script src="js/ai.js?v=0.12"></script>
+<script src="js/dialog.js?v=0.12"></script>
+<script src="js/town.js?v=0.12"></script>
+<script src="js/charscreen.js?v=0.12"></script>
+<script src="js/shop.js?v=0.12"></script>
+<script src="js/main.js?v=0.12"></script>
 </body>
 </html>

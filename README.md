@@ -13,14 +13,25 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
 3. Hold the phone sideways and tap **Tap to start**: the gamepad goes fullscreen, locks to landscape and keeps the screen awake.
    On iPhone (no fullscreen for web pages) use **Share → Add to Home Screen** and open the pad from the home screen;
    on Android "Add to Home screen"/"Install app" works too. The pad remembers the last room code.
-4. Press ⚔ to start, then **choose your hero** with ◀ ▶ (Zen, Lyra, Aelric or Kael — on a touch screen tap the arrows or a card).
+4. Press ⚔ to start and **choose a save** (3 save slots): *Continue* a saved game, or *New game*.
+5. For a new game, **choose your hero** with ◀ ▶ (Zen, Lyra, Aelric or Kael — on a touch screen tap the arrows or a card).
    The adventure begins in **Zenithia Town**.
+
+### Saving
+
+The game **saves itself in Zenithia Town**: when the party arrives in town, after the menu or the shop is closed there,
+and when you quit to the title from town. A small "✔ Saved" appears above your hero. A save holds every hero (level,
+EXP, gear, skills, skill points, potions), the heroes resting in town, the story progress, the gold and the bag.
+Saves are kept in the browser (or the app) on that device (`localStorage`, `js/loot.js`). A new game on a used slot
+asks once more before it replaces the save. In a level nothing is saved: leaving it early or losing returns the party
+to the state it had when it set out.
 
 ### Two players
 
 Two phones can join the same room: the first phone is player 1, the second is player 2 (on the phone or tablet
 app, the person holding it is player 1 and a phone that scans the QR code is player 2). Each player chooses
-**Zen, Lyra, Aelric or Kael** — both may pick the same hero. Player 2 can also join (or leave) at any time during the game.
+**Zen, Lyra, Aelric or Kael** — two different heroes. Player 2 can also join (or leave) at any time during the game,
+also in a saved game: they take back their saved hero.
 
 - Choose on the hero-select screen (◀▶, ⚔ ready), or anytime with the **hero buttons at the top of the phone pad**,
   or in the menu: ◀ ▶ on the hero name plate browses the heroes and ⚔ "Play as …" takes one over. Switching keeps the player's level and EXP.
@@ -34,12 +45,12 @@ app, the person holding it is player 1 and a phone that scans the QR code is pla
 | ⚔ Sword | J / Enter | OK | Attack (press up to 3× for a combo) — also in the air and out of a dash; talk, confirm |
 | Jump | Space / 1 | Ch+ | Jump – the hero leaps up; press again in the air for a **double jump**. Ground attacks, bites and breath pass under a hero in the air |
 | Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, the hero can't be hit while dashing (no cooldown). In the air: one **air dash** per jump, straight ahead at the same height |
-| ❄ Blue | K | Red | Skill 1: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow**, Kael **Shadow Rend** |
-| 🔥 Fire | L | Green | Skill 2: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain**, Kael **Voidbreaker** |
+| ❄ Blue | K | Red | Skill button 1 (at first: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow**, Kael **Shadow Rend**) |
+| 🔥 Fire | L | Green | Skill button 2 (at first: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain**, Kael **Voidbreaker**) |
 | Potion | H / P | Yellow | Drink a potion (heals 45%) |
 | ☰ Menu | Esc / M | Back | Character screen (pause) |
 
-USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns.
+USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns. The skill buttons on the phone, the touch controls and the HUD show the icons of the skills you put on them.
 
 **Your own button layout (phone):** both phone gamepads can be rearranged (`js/padlayout.js`):
 - the phone gamepad page (QR code): tap **✎ Layout** at the top;
@@ -95,22 +106,55 @@ stats, the six equipment slots and the skills row, with tabs for Equipment, Skil
 (sound, return to title, and the phone QR code). ▲▼ picks a tab, ▶ or ⚔ browses it, Menu goes back.
 
 All stats do something: SPD sets move speed, ACC is the chance a sword swing lands, EVA the chance to dodge,
-fire RES reduces dragon fire damage. Equipment bonuses are included in the stats. Crescent Slash and Flame Burst
-level up every 3 hero levels. Frost Vortex, Rising Valor and Shadow Pact are shown with the mock-up's art but are
-not playable yet.
+fire and ice RES reduce fire and ice damage. Equipment bonuses are included in the stats.
+
+- **Equipment:** browse to a slot and press ⚔: a list of the fitting pieces in the bag opens, each with what it
+  changes (green up, red down). ⚔ puts it on; the old piece goes back into the bag.
+- **Skills:** every skill of the hero, with its level, cost, cooldown and power. Browse to one and press ⚔ on a chip:
+  **Unlock** (skill points), **Button 1 / Button 2** (put it on a skill button; if it was on the other one they swap),
+  **Rank up** (1 skill point, up to rank 3).
+- **Items:** the gold and the party's bag.
+
+### Loot and the shop
+
+- **Gold:** every monster drops coins; they fly to the nearest hero. The party shares one purse.
+- **Gear:** monsters sometimes drop a piece of gear (big ones more often), bosses always drop two, the first one Epic
+  or Legendary. A drop glows in its rarity colour: **Common** (white), **Rare** (blue, +1 bonus stat), **Epic**
+  (purple, +2) and **Legendary** (orange, +3), each stronger than the one before. Its level follows the area (and the
+  party). Six slots: weapon, head, cloak, body, hands, feet; a weapon belongs to one hero (sword, staff, bow,
+  greatsword), the rest fit everybody. The shared bag holds 40 pieces; when it is full, new drops are sold on the spot.
+- **The merchant** at the market stall in Zenithia Town buys and sells: Red Potions (40 g, up to 9 per hero), a
+  weapon for each hero in the party and three other pieces, new stock every time the party comes back to town.
+  ◀ ▶ switches between Buy and Sell, ▲ ▼ chooses, ⚔ buys or sells (on a touch screen: tap a row, tap it again),
+  Menu leaves. The merchant pays a quarter of the shop price.
+
+### Skills and skill points
+
+Each level up gives **1 skill point**. Every hero starts with two skills and can unlock more:
+
+| Hero | Starts with | Lv 4 (1 point) | Lv 7 (2 points) | Lv 10 (2 points) |
+|---|---|---|---|---|
+| Zen | Crescent Slash, Flame Burst | **Frost Vortex**: a storm of ice that drags foes in and hits them again and again | **Rising Valor**: the whole party deals 30% more damage for 10 s | **Shadow Pact**: costs 20% HP; 8 s of +50% damage and more critical hits |
+| Lyra | Arcane Vortex, Crystal Storm | **Sun Sigil**: a golden circle that heals every ally inside | **Shadow Familiar**: a shade hunts the nearest foe for 10 s | |
+| Aelric | Gale Arrow, Arrow Rain | **Shadow Step**: appears behind the nearest foe with a point-blank shot | **Nature's Ascent**: leaps high and looses a fan of seven glowing arrows | |
+| Kael | Shadow Rend, Voidbreaker | **Bloodrush**: costs 12% HP; 8 s of faster, harder swings | **Eclipse Roar**: foes around him freeze in terror (bosses only flinch) | |
+
+A skill's level is 1 + one for every 3 hero levels + its rank (up to 3 ranks, 1 point each). Higher levels hit harder,
+and buffs and heals last longer or heal more. Any two learned skills can go on the two skill buttons.
 
 ## Heroes
 
 - **Zen** (Knight): sword combos up close; **Crescent Slash** (piercing ice wave) and **Flame Burst** (ring of fire).
+  Unlocks Frost Vortex, Rising Valor and Shadow Pact.
 - **Lyra** (Arcanist): ⚔ fires magic bolts, the third in a row is a wide piercing arc; **Arcane Vortex** (pulls foes
-  together and grinds them down) and **Crystal Storm** (crystals erupt all around her). Less HP, more MP.
+  together and grinds them down) and **Crystal Storm** (crystals erupt all around her). Less HP, more MP. Unlocks Sun Sigil and Shadow Familiar.
 - **Aelric** (Ranger, elf archer): ⚔ shoots fast arrows, the third in a row is a charged arrow that pierces;
   **Gale Arrow** (a piercing wind arrow trailing leaves, blue button) and **Arrow Rain** (a target circle in front of him
-  where arrows keep falling, fire button). Regains MP over time. Shadow Step and Nature's Ascent are shown but not playable yet.
+  where arrows keep falling, fire button). Regains MP over time. Unlocks Shadow Step and Nature's Ascent.
 - **Kael** (Shadow Berserker): a cursed greatsword — slower, wide and heavy swings, the third in a row a sweeping
   shadow slash; **Shadow Rend** (a wave of shadow that cuts through the whole line) and **Voidbreaker** (the void erupts
   around him and blasts foes away). Most HP and DEF, least speed. **Fury:** below half HP his blows hit 25% harder.
-  Bloodrush and Eclipse Roar are shown but not playable yet.
+  Unlocks Bloodrush and Eclipse Roar.
 
 ## Content
 

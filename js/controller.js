@@ -73,6 +73,7 @@
       $('potc').textContent = d.pot;
       cd('b-sk1', d.c1, d.n1); cd('b-sk2', d.c2, d.n2);
     }
+    if (d.m === 'hud' && d.i1) skillIcons(d.i1, d.i2);     // the skills the hero has on its two buttons
   }
   function cd(id, frac, nomp) {
     var el = $(id), c = el.querySelector('.cd');
@@ -92,8 +93,12 @@
     curHero = c;
     var bs = document.querySelectorAll('#heroes .hero');
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-c') === c);
-    $('b-sk1').style.backgroundImage = 'url(' + ICONS[c][0] + ')';
-    $('b-sk2').style.backgroundImage = 'url(' + ICONS[c][1] + ')';
+    skillIcons(ICONS[c][0], ICONS[c][1]);
+  }
+  var curIcons = '';
+  function skillIcons(a, b) {
+    if (a + b === curIcons) return; curIcons = a + b;
+    $('b-sk1').style.backgroundImage = 'url(' + a + ')'; $('b-sk2').style.backgroundImage = 'url(' + b + ')';
   }
   function pickHero(c) { if (conn && conn.open) try { conn.send({ m: 'pick', c: c }); } catch (e) {} showHero(c); vibrate(15); }
   var hb = document.querySelectorAll('#heroes .hero');

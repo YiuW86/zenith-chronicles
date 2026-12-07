@@ -2,6 +2,9 @@
 // with the Equipment / Skills / Stats / Items / Quests / Options tabs on the left.
 // The ◀ ▶ arrows on the name plate go through the heroes (Zen, Lyra, Aelric, Kael): a companion's or the other
 // player's hero shows its own stats, and ⚔ "Play as" takes that hero over (the old one carries on as a companion).
+// Equipment: ⚔ on a slot lists the fitting bag items with their stat changes, ⚔ equips one.
+// Skills: ⚔ on a skill's chips unlocks it with skill points, puts it on skill button 1 or 2, or ranks it up.
+// Items: the party's gold and bag. Changes can be made for the viewer's own hero and the companions, not the other player's.
 // Navigation: ▲▼ tabs, ▶ or ⚔ to browse a tab's items, ◀ from the tabs to the hero arrows, Menu to go back / resume.
 var CharScreen = {
   TABS: ['equipment', 'skills', 'stats', 'items', 'quests', 'options'],
@@ -9,6 +12,8 @@ var CharScreen = {
   focus: 'tabs',     // 'tabs' | 'right' | 'hero' (the ◀ ▶ arrows on the name plate)
   view: null,        // the hero class shown
   eqSel: 0, skSel: 0, optSel: 0,
+  picking: false, pickSel: 0,     // equipment: choosing a bag item for the selected slot
+  skAct: 0,                       // skills: the action chip chosen on the selected skill
   onResume: null, onQuit: null,
 
   STATS: [
@@ -48,7 +53,7 @@ var CharScreen = {
   browse: function (d) {
     var i = CLASS_ORDER.indexOf(this.view || this.me().cls);
     this.view = CLASS_ORDER[(i + d + CLASS_ORDER.length) % CLASS_ORDER.length];
-    this.eqSel = 0; this.skSel = 0;
+    this.eqSel = 0; this.skSel = 0; this.skAct = 0; this.picking = false;
     Sfx.play('select'); this.render();
   },
   playViewed: function () {
@@ -59,7 +64,22 @@ var CharScreen = {
     Sfx.play('confirm'); this.render();
   },
   tap: function (what) {
-    if (what === 'play') this.playViewed(); else { this.focus = 'hero'; this.browse(+what); }
+    var a = String(what).split(':');
+    if (a[0] === 'play') this.playViewed();
+    else if (a[0] === 'eq') { this.focus = 'right'; this.picking = false; if (this.eqSel === +a[1]) this.openPick(); else { this.eqSel = +a[1]; this.render(); } }
+    else if (a[0] === 'pick') { this.pickSel = +a[1]; this.equipPicked(); }
+    else if (a[0] === 'sk') { if (this.skSel !== +a[1]) { this.skSel = +a[1]; this.skAct = 0; } this.focus = 'right'; this.render(); }
+    else if (a[0] === 'ska') { this.focus = 'right'; this.skAct = +a[1]; this.doSkAction(); }
+    else { this.focus = 'hero'; this.browse(+a[0]); }
+  },
+  openPick: function () {
+    if (!this.editable() || !this.candidates().length) { Sfx.play('select'); return; }
+    this.picking = true; this.pickSel = 0; Sfx.play('confirm'); this.render();
+  },
+  equipPicked: function () {
+    var it = this.candidates()[this.pickSel];
+    if (it && G.equip(this.h(), it)) Sfx.play('confirm');
+    this.picking = false; this.render();
   },
 
   statValue: function (k) {
@@ -78,11 +98,38 @@ var CharScreen = {
   },
 
   skillInfo: function (i) {
-    var C = this.C(), s = C.list[i], h = this.h();
-    if (s.locked) return { name: s.name, icon: s.icon, desc: s.desc, locked: true };
-    var d = C.skills[s.key];
-    return { name: d.name, icon: s.icon, desc: d.desc, lv: G.skillLevel(h), mp: d.mp, cd: d.cd,
-      power: Math.round(G.skillMult(s.key, h) * 100), btn: s.key === 'sk1' ? 'skill button 1' : 'skill button 2' };
+    var C = this.C(), id = C.list[i], d = C.skills[id], h = this.h(), L = heroLoadout(h), on = L.indexOf(id);
+    return { id: id, name: d.name, icon: d.list || d.icon, desc: d.desc, locked: !skillLearned(h, id), unlock: d.unlock,
+      lv: G.skillLevel(h, id), rank: (h.rank && h.rank[id]) || 0, mp: d.mp, hp: d.hp, cd: d.cd,
+      power: d.mult ? Math.round(G.skillPow(h, id) * 100) : 0, btn: on };
+  },
+  // heroes whose gear and skills this player may change: their own and the companions
+  editable: function () { var h = this.h(); return !h.preview && (h === this.me() || h.ai); },
+  // the action chips of a skill line: unlock, or put on button 1 / 2 and rank up
+  skActions: function (k) {
+    var h = this.h();
+    if (!this.editable()) return [];
+    if (k.locked) return [{ id: 'learn', t: 'Unlock · ' + k.unlock.sp + ' SP', ok: G.canLearn(h, k.id) }];
+    return [{ id: 'b0', t: k.btn === 0 ? '✔ Button 1' : 'Button 1', ok: true, on: k.btn === 0 },
+      { id: 'b1', t: k.btn === 1 ? '✔ Button 2' : 'Button 2', ok: true, on: k.btn === 1 },
+      { id: 'rank', t: k.rank >= G.RANK_MAX ? 'Max rank' : 'Rank up · 1 SP', ok: G.canRank(h, k.id) }];
+  },
+  doSkAction: function () {
+    var h = this.h(), k = this.skillInfo(this.skSel), a = this.skActions(k)[this.skAct];
+    if (!a || !a.ok) { Sfx.play('select'); return; }
+    if (a.id === 'learn') G.learn(h, k.id);
+    else if (a.id === 'rank') G.rankUp(h, k.id);
+    else G.setButton(h, k.id, a.id === 'b0' ? 0 : 1);
+    Sfx.play('confirm'); this.render();
+  },
+  // bag items that fit the selected slot of the hero on screen
+  candidates: function () {
+    var h = this.h(), slot = this.eqSel;
+    return G.bag.filter(function (it) { return it.slot === slot && Loot.fits(it, h.cls); })
+      .sort(function (a, b) { return b.r - a.r || b.lv - a.lv; });
+  },
+  itemIcon: function (it, cls) {
+    return '<img class="rar' + (it ? it.r : 0) + '" src="' + (it ? Loot.icon(it, cls) : 'assets/ui/cs/' + CLASSES[cls].equip[this.eqSel].icon + '.png') + '">';
   },
 
   // ------------------------------------------------------------ render
@@ -124,7 +171,8 @@ var CharScreen = {
       ? '◀▶ heroes' + (h !== me && (h.ai || h.preview) ? '\n⚔ play as ' + C.name : '') + '\n▲▼ / Menu: back to tabs'
       : this.focus === 'tabs'
       ? '▲▼ choose tab' + (t === 'equipment' || t === 'skills' || t === 'options' ? '\n▶ / ⚔ browse' : '') + '\n◀ heroes · Menu: back to the game'
-      : '◀▶▲▼ browse' + (t === 'options' ? '\n⚔ select' : '') + '\nMenu: back to tabs';
+      : this.picking ? '▲▼ choose · ⚔ equip\nMenu: back'
+      : '◀▶▲▼ browse' + (t === 'options' ? '\n⚔ select' : t === 'equipment' && this.editable() ? '\n⚔ change gear' : t === 'skills' && this.editable() ? '\n⚔ use' : '') + '\nMenu: back to tabs';
   },
 
   box: function (title, inner, cls) {
@@ -149,42 +197,69 @@ var CharScreen = {
   },
 
   equipBox: function () {
-    var self = this, EQ = this.C().equip, it = EQ[this.eqSel];
-    var grid = '<div class="cs-grid">' + EQ.map(function (e, i) {
-      var c = i === self.eqSel ? (self.focus === 'right' ? 'sel focus' : 'sel') : '';
-      return '<div class="cs-slot ' + c + '"><img src="assets/ui/cs/' + e.icon + '.png"></div>';
+    var self = this, h = this.h(), cls = h.cls, gear = h.gear || [], it = gear[this.eqSel];
+    var grid = '<div class="cs-grid">' + [0, 1, 2, 3, 4, 5].map(function (i) {
+      var c = i === self.eqSel ? (self.focus === 'right' && !self.picking ? 'sel focus' : 'sel') : '', g = gear[i];
+      return '<div class="cs-slot ' + c + ' rar' + (g ? g.r : 0) + '" data-tap="cs:eq:' + i + '">' + self.itemIcon(g, cls) + '</div>';
     }).join('') + '</div>';
-    var detail = '<div class="cs-detail"><div class="cs-dname"><img src="assets/ui/cs/' + it.icon + '.png">' + it.name + '</div>' +
-      '<div class="cs-dbonus">' + this.bonusText(it.bonus) + '</div><div class="cs-ddesc">' + it.desc + '</div></div>';
+    var detail;
+    if (this.picking) {
+      var list = this.candidates(), n = list.length, from = Math.max(0, Math.min(this.pickSel - 2, n - 5));
+      detail = '<div class="cs-detail cs-pick"><div class="cs-dsub">' + Loot.SLOTS[this.eqSel] + ': choose from the bag (' + n + ')</div>' +
+        list.slice(from, from + 5).map(function (x, j) {
+          var k = from + j;
+          return '<div class="cs-pline' + (k === self.pickSel ? ' focus' : '') + '" data-tap="cs:pick:' + k + '">' + self.itemIcon(x, cls) +
+            '<div><b style="color:' + Loot.RAR[x.r].ink + '">' + x.name + '</b> <small>Lv ' + x.lv + '</small><p>' + Loot.diffText(x, it) + '</p></div></div>';
+        }).join('') + '</div>';
+    } else {
+      var n2 = this.editable() ? this.candidates().length : 0;
+      detail = '<div class="cs-detail"><div class="cs-dname">' + this.itemIcon(it, cls) + '<span style="color:' + (it ? Loot.RAR[it.r].ink : '#6b5a44') + '">' + (it ? it.name : 'Empty') + '</span></div>' +
+        '<div class="cs-dsub">' + Loot.SLOTS[this.eqSel] + (it ? ' · ' + Loot.RAR[it.r].name + ' · Lv ' + it.lv : '') + '</div>' +
+        '<div class="cs-dbonus">' + (it ? Loot.bonusText(it.bonus, '<br>') : '') + '</div><div class="cs-ddesc">' +
+        (n2 ? '⚔ ' + n2 + ' item' + (n2 > 1 ? 's' : '') + ' in the bag fit here' : (it && it.desc) || (this.editable() ? 'Nothing in the bag fits here yet.' : '')) + '</div></div>';
+    }
     return this.box('Equipment', '<div class="cs-eq">' + grid + detail + '</div>', 'cs-equip');
   },
 
   skillsRow: function () {
     var self = this;
-    var row = this.C().list.map(function (s, i) {
+    var row = this.C().list.map(function (id, i) {
       var k = self.skillInfo(i);
-      return '<div class="cs-sk' + (k.locked ? ' locked' : '') + '"><img src="' + k.icon + '"><span>' + (k.locked ? 'Soon' : 'Lv.' + k.lv) + '</span></div>';
+      return '<div class="cs-sk' + (k.locked ? ' locked' : '') + '"><img src="' + k.icon + '"><span>' + (k.locked ? 'Lv ' + k.unlock.lvl + '+' : (k.btn >= 0 ? '●' : '') + 'Lv.' + k.lv) + '</span></div>';
     }).join('');
     return this.box('Skills', '<div class="cs-skrow">' + row + '</div>', 'cs-skills');
   },
 
   skillsList: function () {
-    var self = this;
-    var list = this.C().list.map(function (s, i) {
+    var self = this, h = this.h();
+    var list = this.C().list.map(function (id, i) {
       var k = self.skillInfo(i), sel = i === self.skSel && self.focus === 'right';
-      var meta = k.locked ? '<em>Not in the prototype yet</em>'
-        : 'Lv.' + k.lv + ' · ' + k.mp + ' MP · ' + k.cd + 's cooldown · ' + k.power + '% power · ' + k.btn;
-      return '<div class="cs-skline' + (k.locked ? ' locked' : '') + (sel ? ' focus' : '') + '"><img src="' + k.icon + '"><div><b>' + k.name +
-        '</b><small>' + meta + '</small><p>' + k.desc + '</p></div></div>';
+      var cost = (k.mp ? k.mp + ' MP' : '') + (k.hp ? Math.round(k.hp * 100) + '% HP' : '');
+      var meta = k.locked ? '<em>Unlocks at Lv ' + k.unlock.lvl + ' for ' + k.unlock.sp + ' skill point' + (k.unlock.sp > 1 ? 's' : '') + '</em>'
+        : 'Lv.' + k.lv + (k.rank ? ' (rank ' + k.rank + ')' : '') + ' · ' + cost + ' · ' + k.cd + 's cooldown' + (k.power ? ' · ' + k.power + '% power' : '') +
+          (k.btn >= 0 ? ' · <b class="on">on button ' + (k.btn + 1) + '</b>' : '');
+      var acts = sel ? self.skActions(k) : [];
+      var chips = acts.length ? '<div class="cs-chips">' + acts.map(function (a, j) {
+        return '<span class="' + (a.ok ? '' : 'off') + (a.on ? ' on' : '') + (j === self.skAct ? ' focus' : '') + '" data-tap="cs:ska:' + j + '">' + a.t + '</span>';
+      }).join('') + '</div>' : '';
+      return '<div class="cs-skline' + (k.locked ? ' locked' : '') + (sel ? ' focus' : '') + '" data-tap="cs:sk:' + i + '"><img src="' + k.icon + '"><div><b>' + k.name +
+        '</b><small>' + meta + '</small><p>' + k.desc + '</p>' + chips + '</div></div>';
     }).join('');
-    var note = this.C().note;
-    return this.box('Skills', list + '<p class="cs-note">' + note + ' Active skills gain a level every 3 hero levels.</p>', 'cs-full');
+    var sp = '<div class="cs-sp">Skill points: <b>' + (h.sp || 0) + '</b> <small>(one per level up)</small></div>';
+    return this.box('Skills', sp + list + '<p class="cs-note">' + this.C().note + ' Skills gain a level every 3 hero levels; rank up to add more.</p>', 'cs-full cs-skills-full');
   },
 
   itemsBox: function () {
-    var h = this.h();
+    var h = this.h(), self = this;
+    var sorted = G.bag.slice().sort(function (a, b) { return a.slot - b.slot || b.r - a.r; }), more = sorted.length - 20;
+    var bag = sorted.slice(0, 20).map(function (it) {
+      return '<div class="cs-bagit">' + self.itemIcon(it, it.slot === 0 ? it.cls : h.cls) + '<div><b style="color:' + Loot.RAR[it.r].ink + '">' + it.name +
+        '</b> <small>' + Loot.SLOTS[it.slot] + (it.slot === 0 ? ' · ' + CLASSES[it.cls].name : '') + ' · Lv ' + it.lv + '</small><p>' + Loot.bonusText(it.bonus) + '</p></div></div>';
+    }).join('') + (more > 0 ? '<p class="cs-note">… and ' + more + ' more</p>' : '');
     return this.box('Items', '<div class="cs-skline"><img src="assets/ui/potion.png"><div><b>Red Potion × ' + h.potions +
-      '</b><p>Restores 45% of max HP. Monsters sometimes drop one. Use it with the potion button.</p></div></div>', 'cs-full');
+      '</b><p>Restores 45% of max HP. Monsters sometimes drop one; the merchant sells them.</p></div></div>' +
+      '<div class="cs-gold">Gold: <b>' + G.gold + ' g</b> · Bag: ' + G.bag.length + ' / ' + Loot.BAG_MAX + '</div>' +
+      '<div class="cs-bag">' + (bag || '<p class="cs-note">The bag is empty. Monsters drop gear; equip it in the Equipment tab, sell it to the merchant in town.</p>') + '</div>', 'cs-full');
   },
 
   questBox: function () {
@@ -247,24 +322,33 @@ var CharScreen = {
     }
     if (this.focus === 'tabs') {
       if (nav === 'left') { this.focus = 'hero'; changed = true; }
-      if (nav === 'up') { this.tab = (this.tab + 5) % 6; changed = true; }
-      if (nav === 'down') { this.tab = (this.tab + 1) % 6; changed = true; }
+      if (nav === 'up') { this.tab = (this.tab + 5) % 6; this.picking = false; changed = true; }
+      if (nav === 'down') { this.tab = (this.tab + 1) % 6; this.picking = false; changed = true; }
       if ((nav === 'right' || Input.pressed('atk')) && (t === 'equipment' || t === 'skills' || t === 'options')) {
         this.focus = 'right'; this.optSel = 0; changed = true; Input.clear();
       }
       if (Input.pressed('menu')) { if (this.onResume) this.onResume(); return; }
     } else {
-      if (Input.pressed('menu')) { this.focus = 'tabs'; this.render(); Input.clear(); return; }
-      if (t === 'equipment') {
+      if (Input.pressed('menu')) { if (this.picking) this.picking = false; else this.focus = 'tabs'; this.render(); Input.clear(); return; }
+      if (t === 'equipment' && this.picking) {
+        var NP = this.candidates().length;
+        if (nav === 'up' && this.pickSel > 0) { this.pickSel--; changed = true; }
+        if (nav === 'down' && this.pickSel < NP - 1) { this.pickSel++; changed = true; }
+        if (nav === 'left') { this.picking = false; changed = true; }
+        if (Input.pressed('atk')) { Input.clear(); this.equipPicked(); return; }
+      } else if (t === 'equipment') {
+        if (Input.pressed('atk')) { Input.clear(); this.openPick(); return; }
         var c = this.eqSel % 3, r = Math.floor(this.eqSel / 3);
         if (nav === 'left') { if (c === 0) this.focus = 'tabs'; else this.eqSel--; changed = true; }
         if (nav === 'right' && c < 2) { this.eqSel++; changed = true; }
         if ((nav === 'up' && r === 1) || (nav === 'down' && r === 0)) { this.eqSel = (this.eqSel + 3) % 6; changed = true; }
       } else if (t === 'skills') {
-        var SL = this.C().list.length;
-        if (nav === 'up') { this.skSel = (this.skSel + SL - 1) % SL; changed = true; }
-        if (nav === 'down') { this.skSel = (this.skSel + 1) % SL; changed = true; }
-        if (nav === 'left') { this.focus = 'tabs'; changed = true; }
+        var SL = this.C().list.length, NA = this.skActions(this.skillInfo(this.skSel)).length;
+        if (nav === 'up') { this.skSel = (this.skSel + SL - 1) % SL; this.skAct = 0; changed = true; }
+        if (nav === 'down') { this.skSel = (this.skSel + 1) % SL; this.skAct = 0; changed = true; }
+        if (nav === 'left') { if (this.skAct > 0) this.skAct--; else this.focus = 'tabs'; changed = true; }
+        if (nav === 'right' && this.skAct < NA - 1) { this.skAct++; changed = true; }
+        if (Input.pressed('atk')) { Input.clear(); this.doSkAction(); return; }
       } else if (t === 'options') {
         var NO = this.options().length;
         if (this.optSel >= NO) this.optSel = NO - 1;

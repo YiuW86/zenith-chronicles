@@ -158,7 +158,10 @@ var Town = {
           G.hero.potions = Math.min(9, G.hero.potions + 1); G.text(G.hero.x, G.hero.y - 130, 'Potion +1', '#ff8fb0', 22); Sfx.play('potion');
         } }];
       }
-      return [{ name: 'Merchant', portrait: null, text: 'The shop opens soon. Come back later, hero!' }];
+      return [{ name: 'Merchant', portrait: null, text: 'Potions, blades, boots – and I buy what you find out there. Take a look!', choices: [
+        { label: 'Shop', fn: function () { if (Town.onShop) Town.onShop(G.hero); } },
+        { label: 'Later', fn: function () {} }
+      ] }];
     }
     if (id === 'statue') return [{ name: 'Winged Guardian', portrait: null, text: 'An old statue of the Winged Guardian. Legend says she protects Zenithia from the dark.' }];
     if (id === 'sign') return [{ name: 'Signpost', portrait: null, text: '↓ South bridge: Whispering Ruins      ↗ Castle gate: Sky Temple · Frostfall Peaks · Violet Abyss' }];
@@ -207,7 +210,7 @@ var Town = {
       { label: 'Not yet', fn: function () { back(); self.exitLock = 0.4; } }
     ] }]);
   },
-  onTravel: null,
+  onTravel: null, onShop: null,
 
   // ---------------------------------------------------------------- drawing (speech bubbles and prompts)
   draw: function (ctx) {

@@ -1,7 +1,8 @@
-// Screens and the main loop: title (with pairing QR) -> hero select -> town hub <-> levels; pause = character screen.
+// Screens and the main loop: title (with pairing QR) -> save slots -> hero select (new game) -> town hub <-> levels;
+// pause = character screen, shop = the merchant in town. The game saves itself in town (js/loot.js: Save).
 // Up to two players: player 1 (keyboard / remote / touch / first phone) and player 2 (second phone or gamepad),
-// who can join at any time. Each picks Zen, Lyra, Aelric or Kael (the same hero twice is fine); the heroes nobody
-// picked come along as computer-controlled companions (js/ai.js), unless they are switched off in Options.
+// who can join at any time. Each picks a different hero (Zen, Lyra, Aelric or Kael); free places in the party of 3
+// go to computer-controlled companions (js/ai.js), unless they are switched off in Options.
 (function () {
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d', { alpha: false });
@@ -18,7 +19,7 @@
   window.addEventListener('resize', fit); fit();
 
   function show(id) {
-    ['title', 'select', 'loading', 'pause', 'over', 'clear', 'ending'].forEach(function (n) {
+    ['title', 'slots', 'select', 'loading', 'pause', 'shop', 'over', 'clear', 'ending'].forEach(function (n) {
       $(n).classList.toggle('on', n === id);
     });
   }
@@ -121,7 +122,17 @@
         pick[0].cls = a[1]; pick[0].ready = true; Sfx.play('confirm');     // tapping a card chooses that hero
         renderSelect();
       }
-    } else if (screen === 'pause' && a[0] === 'cs') CharScreen.tap(a[1]);
+    } else if (screen === 'pause' && a[0] === 'cs') CharScreen.tap(a.slice(1).join(':'));
+    else if (screen === 'slots' && a[0] === 'slot') {
+      var sn = +a[1] - 1, sa = +a[2];
+      if (sn !== slotSel || sa !== slotAct) { slotSel = sn; slotAct = sa; slotSure = false; Sfx.play('select'); renderSlots(); }
+      else useSlot();
+    }
+    else if (screen === 'shop' && a[0] === 'shop') {
+      if (a[1] === 'close') Shop.onClose();
+      else if (a[1] === 'col') { Shop.col = +a[2]; Shop.render(); }
+      else Shop.tap(+a[1], +a[2]);
+    }
     else if (screen === 'pause' && a[0] === 'opt') CharScreen.tapOpt(+a[1]);
   };
   document.addEventListener('click', function (e) {
@@ -131,7 +142,65 @@
 
   // ---------------------------------------------------------- flow
   var SPAWN = { start: { x: 600, y: 470, face: 1 }, bridge: { x: 850, y: 655, face: -1 }, gate: { x: 1018, y: 250, face: -1 } };
+  // ---------------------------------------------------------- save slots
+  var slotSel = 0, slotAct = 0, slotSure = false;
+  function openSlots() {
+    slotSel = 0; slotSure = false;
+    for (var n = 1; n <= Save.N; n++) if (Save.read(n)) { var a = Save.read(n), b = Save.read(slotSel + 1); if (!b || a.at > b.at) slotSel = n - 1; }   // the newest save first
+    slotAct = Save.read(slotSel + 1) ? 0 : 1;
+    go('slots'); renderSlots();
+  }
+  function renderSlots() {
+    var html = '';
+    for (var n = 1; n <= Save.N; n++) {
+      var sum = Save.summary(n), on = n - 1 === slotSel, acts = sum ? ['Continue', 'New game'] : [null, 'New game'];
+      html += '<div class="slot' + (on ? ' focus' : '') + '"><h3>Save ' + n + '</h3>' +
+        (sum ? '<p>' + sum.heroes + '</p><p>Areas cleared: ' + sum.areas + ' / 4 · ' + sum.gold + ' gold · saved ' + sum.when + '</p>'
+          : '<p>Empty – start a new adventure</p>') +
+        '<div class="acts">' + acts.map(function (t, a) {
+          return t ? '<span class="' + (on && a === slotAct ? 'on' : '') + '" data-tap="slot:' + n + ':' + a + '">' + t + '</span>' : '';
+        }).join('') + '</div>' +
+        (on && slotSure ? '<p class="warn">Press ⚔ again to start over: this save will be replaced.</p>' : '') + '</div>';
+    }
+    $('slot-list').innerHTML = html;
+  }
+  function useSlot() {
+    var n = slotSel + 1, has = !!Save.read(n);
+    if (slotAct === 0 && has) { Sfx.play('confirm'); continueGame(n); return; }
+    if (has && !slotSure) { slotSure = true; Sfx.play('select'); renderSlots(); return; }
+    Sfx.play('confirm'); Save.slot = n; openSelect();
+  }
+  function updateSlots() {
+    var nav = Input.nav, changed = false;
+    if (Input.pressed('menu')) { go('title'); return; }
+    if (nav === 'up' && slotSel > 0) { slotSel--; changed = true; }
+    if (nav === 'down' && slotSel < Save.N - 1) { slotSel++; changed = true; }
+    if (nav === 'up' || nav === 'down') { slotAct = Save.read(slotSel + 1) ? 0 : 1; slotSure = false; }
+    if (nav === 'left' && slotAct === 1 && Save.read(slotSel + 1)) { slotAct = 0; slotSure = false; changed = true; }
+    if (nav === 'right' && slotAct === 0) { slotAct = 1; changed = true; }
+    if (Input.pressed('atk')) { useSlot(); return; }
+    if (changed) { Sfx.play('select'); renderSlots(); }
+  }
+  function continueGame(n) {
+    var d = Save.read(n); if (!d || !d.party || !d.party.length) return;
+    Save.slot = n;
+    party = d.party;
+    party.forEach(function (st) { if (st.slot === 1) { pick[1].cls = st.cls; if (!present(1)) st.slot = -1; } });   // player 2's hero walks with the party until they connect again
+    for (var i = 0; i < party.length; i++) if (party[i].slot === 0) { pick[0].cls = party[i].cls; break; }
+    parked = [null, null];
+    G.bench = d.bench || {}; G.gold = d.gold || 0; G.bag = d.bag || []; Shop.stock = [];
+    Town.progress = d.progress || { met: {} };
+    if (!Town.progress.met) Town.progress.met = {};
+    loadTown(SPAWN.start);
+  }
+  // autosave (only in town)
+  function saveNow() {
+    if (!G.level || !G.level.town || !Save.slot) return;
+    if (Save.write(snapshot()) && G.hero) G.text(G.hero.x, G.hero.y - 190, '✔ Saved', '#c8f0a8', 18, 1.0);
+  }
+
   function startGame(withP2) {
+    G.gold = 0; G.bag = []; Shop.stock = [];
     party = [G.newHero(pick[0].cls)];
     party[0].slot = 0;
     if (withP2) { var p = G.newHero(pick[1].cls); p.slot = 1; party.push(p); }
@@ -146,7 +215,9 @@
     $('loading-name').textContent = Town.level.name;
     Assets.loadLevel(Town.level).then(function () {
       G.startTown(party, spawn);
+      Shop.restock();
       go('play');
+      saveNow();
     }).catch(function (e) { $('loading-name').textContent = 'Could not load: ' + e.message; });
   }
   function exitSpawn(levelIndex) { return levelIndex >= 1 ? SPAWN.gate : SPAWN.bridge; }
@@ -185,8 +256,11 @@
   G.onGameOver = function () { Music.stopBoss(); Music.fadeOut(1.5); go('over'); };
 
   // pause menu = character screen (js/charscreen.js)
-  CharScreen.onResume = function () { Music.resume(); go('play'); };
-  CharScreen.onQuit = function () { Music.stop(); Assets.releaseLevel(); go('title'); };
+  CharScreen.onResume = function () { Music.resume(); go('play'); saveNow(); };
+  CharScreen.onQuit = function () { saveNow(); Music.stop(); Assets.releaseLevel(); go('title'); };
+  // the merchant in town
+  Town.onShop = function (h) { go('shop'); Shop.open(h); };
+  Shop.onClose = function () { go('play'); saveNow(); };
   CharScreen.onTown = function () {   // leave a level early (Options): back to town with the stats it started with
     loadTown(exitSpawn(G.levelIndex));
   };
@@ -227,7 +301,7 @@
       var SK = heroSkills(h);
       Net.send({ m: 'hud', s: screen, p: slot + 1, cls: h.cls, hp: Math.ceil(h.hp), mhp: h.maxhp, mp: Math.floor(h.mp), mmp: h.maxmp, pot: h.potions,
         c1: +(h.cd1 / SK.sk1.cd).toFixed(2), c2: +(h.cd2 / SK.sk2.cd).toFixed(2),
-        n1: h.mp < SK.sk1.mp, n2: h.mp < SK.sk2.mp, lvl: h.lvl, cd: 0 }, slot);
+        n1: h.mp < SK.sk1.mp, n2: h.mp < SK.sk2.mp, lvl: h.lvl, cd: 0, i1: SK.sk1.icon, i2: SK.sk2.icon }, slot);
     }
   }
 
@@ -239,9 +313,11 @@
     TouchPad.update(dt);
     switch (screen) {
       case 'title':
-        if (Input.pressed('atk')) { Sfx.unlock(); Sfx.play('confirm'); openSelect(); }
+        if (Input.pressed('atk')) { Sfx.unlock(); Sfx.play('confirm'); openSlots(); }
         break;
+      case 'slots': updateSlots(); break;
       case 'select': updateSelect(); break;
+      case 'shop': Shop.update(); break;
       case 'play':
         syncPlayers();
         if (!Dialog.active) {

@@ -167,7 +167,7 @@ body.touch #title .pair { display: none; }
 #dlg-portrait.kael { background-image: url(../assets/ui/cs/kael_full.jpg); background-size: 260%; background-position: 56% 12%; }
 
 /* ---------------- Hero select ---------------- */
-#select .sel-title { position: absolute; top: 24px; left: 0; right: 0; text-align: center; margin: 0; font-size: 52px; color: #ffe2a3;
+#select .sel-title, #slots .sel-title { position: absolute; top: 24px; left: 0; right: 0; text-align: center; margin: 0; font-size: 52px; color: #ffe2a3;
   text-shadow: 0 3px 0 #5a300c, 0 0 18px rgba(0,0,0,0.6); }
 .sel-cards { position: absolute; top: 105px; left: 0; right: 0; text-align: center; }
 .sel-card { display: inline-block; vertical-align: top; position: relative; width: 240px; margin: 0 7px; padding: 10px 10px 8px; cursor: pointer;
@@ -200,3 +200,71 @@ body.touch #title .pair { display: none; }
 .sel-p2 { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; margin: 0; font-size: 19px; color: #ffe2a3; text-shadow: 0 2px 4px #000; }
 .sel-qr { display: inline-block; vertical-align: middle; width: 88px; height: 88px; margin: 0 8px; background: #fff; border-radius: 4px; }
 .sel-qr img { width: 88px; height: 88px; }
+
+/* ---- loot, skill unlocks, bag (v0.12) */
+.cs-slot.rar1, .cs-pline img.rar1, .cs-bagit img.rar1, .cs-dname img.rar1 { border-color: #5aa8ff; }
+.cs-slot.rar2, .cs-pline img.rar2, .cs-bagit img.rar2, .cs-dname img.rar2 { border-color: #c070ff; }
+.cs-slot.rar3, .cs-pline img.rar3, .cs-bagit img.rar3, .cs-dname img.rar3 { border-color: #ffb02e; }
+.cs-slot.rar1 { background: #cfe0f5; } .cs-slot.rar2 { background: #e6d2f5; } .cs-slot.rar3 { background: #f8e1b0; }
+.cs-dname img { border: 3px solid #a98656; box-sizing: border-box; }
+.cs-dname span { line-height: 1.1; }
+.cs-dsub { font-size: 14px; color: #7a4a18; padding: 4px 0 2px; }
+.cs-pline { display: flex; align-items: center; padding: 4px; margin: 2px 0; border: 2px solid transparent; border-radius: 8px; font-size: 15px; }
+.cs-pline img, .cs-bagit img { width: 42px; height: 42px; border: 3px solid #a98656; border-radius: 6px; margin-right: 8px; flex-shrink: 0; box-sizing: border-box; background: #e0c494; }
+.cs-pline b, .cs-bagit b { text-shadow: 0 1px 0 #3b2410, 0 0 3px #3b2410; }
+.cs-pline p, .cs-bagit p { margin: 1px 0 0; font-size: 13px; }
+.cs-pline.focus { border-color: #e8b43a; background: rgba(255, 220, 120, 0.35); }
+.cs-pline .up { color: #1d7a1d; font-weight: bold; margin-right: 6px; }
+.cs-pline .down { color: #b02020; font-weight: bold; margin-right: 6px; }
+.cs-chips { margin-top: 5px; }
+.cs-chips span { display: inline-block; margin: 0 6px 0 0; padding: 3px 10px; border-radius: 8px; border: 2px solid #8a6236; background: #e6cc98; font-size: 14px; }
+.cs-chips span.on { background: #f3dc9a; }
+.cs-chips span.off { opacity: 0.45; }
+.cs-chips span.focus { background: #f6cf62; border-color: #c88a10; box-shadow: 0 0 10px #f3c64a; }
+.cs-skline small b.on { color: #1d6a1d; }
+.cs-skills-full .cs-skline { padding: 3px 6px; margin-bottom: 2px; }
+.cs-skills-full .cs-skline img { width: 62px; height: 62px; }
+.cs-skills-full .cs-skline p { font-size: 14px; }
+.cs-sp { font-size: 18px; margin: 4px 0 6px; }
+.cs-sp b { color: #1d5a9a; font-size: 22px; }
+.cs-gold { font-size: 19px; margin: 8px 0; padding: 6px 4px; border-top: 1px dashed #b08a55; border-bottom: 1px dashed #b08a55; }
+.cs-gold b { color: #9a6a00; }
+.cs-bag { display: flex; flex-wrap: wrap; }
+.cs-bagit { width: 50%; box-sizing: border-box; display: flex; align-items: center; padding: 2px 4px; font-size: 14px; }
+
+/* save slots */
+#slot-list { position: absolute; left: 50%; top: 130px; width: 760px; margin-left: -380px; }
+.slot { margin: 0 0 16px; padding: 14px 22px; border: 3px solid #8a6236; border-radius: 14px; background: rgba(246, 230, 196, 0.94); color: #4a2a08; font-size: 20px; }
+.slot.focus { border-color: #e8b43a; box-shadow: 0 0 0 3px #fff0b8, 0 0 18px #f0c040; }
+.slot h3 { margin: 0 0 4px; font-size: 26px; }
+.slot p { margin: 2px 0; font-size: 17px; }
+.slot .acts { margin-top: 8px; }
+.slot .acts span { display: inline-block; margin-right: 10px; padding: 5px 16px; border-radius: 10px; border: 2px solid #8a6236; background: #e6cc98; }
+.slot .acts span.on { background: #f6cf62; border-color: #c88a10; }
+.slot .warn { color: #a02010; font-weight: bold; }
+/* shop */
+.shop { position: absolute; left: 50%; top: 50%; width: 1120px; margin-left: -560px; height: 640px; margin-top: -320px; box-sizing: border-box; padding: 16px 26px; color: #4a2a08; }
+.sh-top { overflow: hidden; }
+.sh-top h2 { float: left; margin: 0; font-size: 34px; color: #5a3511; }
+.sh-gold { float: right; font-size: 24px; margin-top: 6px; }
+.sh-gold b { color: #9a6a00; }
+.sh-who { margin: 2px 0 8px; font-size: 16px; opacity: 0.8; }
+.sh-cols { display: flex; }
+.sh-col { width: 50%; box-sizing: border-box; padding: 0 8px; }
+.sh-col-h { font-size: 22px; font-weight: bold; padding: 4px 12px; border-radius: 8px; background: #d9bc85; margin-bottom: 6px; }
+.sh-col-h.on { background: #f6cf62; box-shadow: 0 0 10px #f3c64a; }
+.sh-row { display: flex; align-items: center; padding: 4px 6px; margin-bottom: 3px; border: 2px solid transparent; border-radius: 8px; font-size: 15px; }
+.sh-row.focus { border-color: #e8b43a; background: rgba(255, 220, 120, 0.4); }
+.sh-row img { width: 48px; height: 48px; border: 3px solid #a98656; border-radius: 6px; margin-right: 8px; flex-shrink: 0; box-sizing: border-box; background: #e0c494; object-fit: contain; }
+.sh-row img.rar1 { border-color: #5aa8ff; } .sh-row img.rar2 { border-color: #c070ff; } .sh-row img.rar3 { border-color: #ffb02e; }
+.sh-row div { flex: 1; min-width: 0; }
+.sh-row b { font-size: 16px; }
+.sh-row p { margin: 1px 0 0; font-size: 13px; }
+.sh-row p.cmp span { margin-right: 6px; font-weight: bold; }
+.sh-row .up { color: #1d7a1d; } .sh-row .down { color: #b02020; }
+.sh-row em { font-style: normal; font-weight: bold; color: #7a5200; font-size: 18px; margin-left: 8px; white-space: nowrap; }
+.sh-more, .sh-empty { margin: 2px 8px; font-size: 14px; opacity: 0.7; }
+.sh-msg { position: absolute; left: 26px; right: 26px; bottom: 44px; margin: 0; font-size: 19px; font-style: italic; color: #5a3511; }
+.sh-help { position: absolute; left: 26px; right: 26px; bottom: 10px; margin: 0; font-size: 15px; opacity: 0.85; }
+.sh-x { float: right; padding: 2px 12px; border: 2px solid #8a6236; border-radius: 8px; background: #e6cc98; }
+#slots .sel-help { top: 640px; }

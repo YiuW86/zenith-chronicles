@@ -135,8 +135,9 @@ var TouchPad = {
     this.hudT -= dt; if (this.hudT > 0) return; this.hudT = 0.1;
     var h = G.heroFor(0) || G.heroes[0]; if (!h) return;
     var SK = heroSkills(h);
-    if (this.cls !== h.cls) {     // skill buttons show the hero's own skills
-      this.cls = h.cls;
+    var key = h.cls + SK.sk1.id + SK.sk2.id;
+    if (this.cls !== key) {     // skill buttons show the skills on the hero's two buttons
+      this.cls = key;
       document.getElementById('t-sk1').style.backgroundImage = 'url(' + SK.sk1.icon + ')';
       document.getElementById('t-sk2').style.backgroundImage = 'url(' + SK.sk2.icon + ')';
       document.querySelector('#t-sk1 em').textContent = SK.sk1.mp;
