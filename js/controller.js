@@ -70,7 +70,7 @@
     if (d.m === 'hud' && d.hp !== undefined) {
       $('hp').style.width = (100 * d.hp / d.mhp) + '%'; $('hpt').textContent = 'HP ' + d.hp + ' / ' + d.mhp;
       $('mp').style.width = (100 * d.mp / d.mmp) + '%'; $('mpt').textContent = 'MP ' + d.mp + ' / ' + d.mmp;
-      $('potc').textContent = d.pot;
+      $('potc').textContent = d.pot; $('mpotc').textContent = d.mpot || 0;
       cd('b-sk1', d.c1, d.n1); cd('b-sk2', d.c2, d.n2);
     }
     if (d.m === 'hud' && d.i1) skillIcons(d.i1, d.i2);     // the skills the hero has on its two buttons
@@ -87,7 +87,7 @@
   function showPlayer(p) { var el = $('player'); el.textContent = 'P' + p; el.className = p === 2 ? 'p2' : ''; el.style.display = 'inline-block'; }
   // hero buttons: the chosen hero is highlighted, and the skill buttons show that hero's skills
   var curHero = null;
-  var ICONS = { zen: ['assets/ui/ctl_sk1.png', 'assets/ui/ctl_sk2.png'], lyra: ['assets/ui/cs/lsk0.png', 'assets/ui/cs/lsk1.png'], aelric: ['assets/ui/cs/ask0.png', 'assets/ui/cs/ask1.png'], kael: ['assets/ui/cs/ksk0.png', 'assets/ui/cs/ksk1.png'] };
+  var ICONS = { zen: ['assets/ui/ctl_sk1.png', 'assets/ui/ctl_sk2.png'], lyra: ['assets/ui/cs/lsk0.png', 'assets/ui/cs/lsk1.png'], aelric: ['assets/ui/cs/ask0.png', 'assets/ui/cs/ask1.png'], darius: ['assets/ui/cs/dsk0.png', 'assets/ui/cs/dsk1.png'], nyx: ['assets/ui/cs/nsk0.png', 'assets/ui/cs/nsk2.png'] };
   function showHero(c) {
     if (c === curHero || !ICONS[c]) return;
     curHero = c;
@@ -129,7 +129,7 @@
   var menuDown = false;
 
   // editable layout (✎ Layout): drag / resize the stick and the buttons, saved on this phone (js/padlayout.js)
-  var layout = new PadEditor({ key: 'zc-pad-phone', ids: ['stick', 'b-atk', 'b-dash', 'b-jump', 'b-sk1', 'b-sk2', 'b-pot'],
+  var layout = new PadEditor({ key: 'zc-pad-phone', ids: ['stick', 'b-atk', 'b-dash', 'b-jump', 'b-sk1', 'b-sk2', 'b-pot', 'b-mpot'],
     onStart: function () { releaseStick(); touchBtn = {}; menuDown = false; refreshButtons(); } });
   layout.apply(); window.zcPadLayout = layout;
   function editLayout(e) { if (e) { e.preventDefault(); e.stopPropagation(); } layout.start(); vibrate(20); }

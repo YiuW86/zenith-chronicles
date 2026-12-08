@@ -1,7 +1,7 @@
 // Screens and the main loop: title (with pairing QR) -> save slots -> hero select (new game) -> town hub <-> levels;
 // pause = character screen, shop = the merchant in town. The game saves itself in town (js/loot.js: Save).
 // Up to two players: player 1 (keyboard / remote / touch / first phone) and player 2 (second phone or gamepad),
-// who can join at any time. Each picks a different hero (Zen, Lyra, Aelric or Kael); free places in the party of 3
+// who can join at any time. Each picks a different hero (Zen, Lyra, Aelric, Darius or Nyx); free places in the party of 3
 // go to computer-controlled companions (js/ai.js), unless they are switched off in Options.
 (function () {
   var canvas = document.getElementById('game');
@@ -299,7 +299,7 @@
       var h = (screen === 'play' || screen === 'pause') ? G.heroFor(slot) : null;
       if (!h) { Net.send({ m: 'hud', s: screen, p: slot + 1, cls: pick[slot].cls }, slot); continue; }
       var SK = heroSkills(h);
-      Net.send({ m: 'hud', s: screen, p: slot + 1, cls: h.cls, hp: Math.ceil(h.hp), mhp: h.maxhp, mp: Math.floor(h.mp), mmp: h.maxmp, pot: h.potions,
+      Net.send({ m: 'hud', s: screen, p: slot + 1, cls: h.cls, hp: Math.ceil(h.hp), mhp: h.maxhp, mp: Math.floor(h.mp), mmp: h.maxmp, pot: h.potions, mpot: h.mpots || 0,
         c1: +(h.cd1 / SK.sk1.cd).toFixed(2), c2: +(h.cd2 / SK.sk2.cd).toFixed(2),
         n1: h.mp < SK.sk1.mp, n2: h.mp < SK.sk2.mp, lvl: h.lvl, cd: 0, i1: SK.sk1.icon, i2: SK.sk2.icon }, slot);
     }

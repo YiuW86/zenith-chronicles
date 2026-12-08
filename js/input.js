@@ -1,9 +1,9 @@
 // Input for up to two players, plus a merged view for menus.
 //  Player 1: keyboard, TV remote, the first USB/Bluetooth gamepad, on-screen touch controls, and phone slot 0.
 //  Player 2: the second phone (or the first phone when player 1 plays by touch), and the second gamepad.
-// Buttons: atk, sk1, sk2, pot, menu, jump, dash.  Stick: x, y in -1..1.
-var BTN = { atk: 1, sk1: 2, sk2: 4, pot: 8, menu: 16, jump: 32, dash: 64 };
-var BTN_NAMES = ['atk', 'sk1', 'sk2', 'pot', 'menu', 'jump', 'dash'];
+// Buttons: atk, sk1, sk2, pot (HP potion), mpot (MP potion), menu, jump, dash.  Stick: x, y in -1..1.
+var BTN = { atk: 1, sk1: 2, sk2: 4, pot: 8, menu: 16, jump: 32, dash: 64, mpot: 128 };
+var BTN_NAMES = ['atk', 'sk1', 'sk2', 'pot', 'menu', 'jump', 'dash', 'mpot'];
 
 function PlayerInput() { this.x = 0; this.y = 0; this.held = {}; this.prev = {}; }
 PlayerInput.prototype.pressed = function (n) { return !!(this.held[n] && !this.prev[n]); };
@@ -38,7 +38,7 @@ var Input = {
   },
   onPick: null,   // function(slot, heroClass) – set by main.js
 
-  empty: function () { return { atk: false, sk1: false, sk2: false, pot: false, menu: false, jump: false, dash: false }; },
+  empty: function () { return { atk: false, sk1: false, sk2: false, pot: false, menu: false, jump: false, dash: false, mpot: false }; },
 
   update: function (dt) {
     var k = {}, c;
@@ -58,7 +58,7 @@ var Input = {
     if (k[75] || k[403]) b.sk1 = true;                         // K, red key
     if (k[76] || k[404]) b.sk2 = true;                         // L, green key
     if (k[72] || k[80] || k[405]) b.pot = true;                // H, P, yellow key
-    if (k[406]) b.dash = true;                                 // blue key
+    if (k[85] || k[79] || k[51] || k[406]) b.mpot = true;      // U, O, 3, blue key
     if (k[27] || k[77] || k[8] || k[10009] || k[461]) b.menu = true; // Esc, M, Back
     // gamepads: first -> player 1, second -> player 2
     var pads = navigator.getGamepads ? navigator.getGamepads() : [], pn = 0;
@@ -68,9 +68,9 @@ var Input = {
       if (Math.abs(p.axes[0]) > 0.2) s.x += p.axes[0];
       if (Math.abs(p.axes[1]) > 0.2) s.y += p.axes[1];
       if (pb(14)) s.x -= 1; if (pb(15)) s.x += 1; if (pb(12)) s.y -= 1; if (pb(13)) s.y += 1;
-      // A attack, B jump, X / Y skills, LB potion, RB / triggers dash, Start / Back menu
+      // A attack, B jump, X / Y skills, LB HP potion, LT MP potion, RB / RT dash, Start / Back menu
       if (pb(0)) s.b.atk = true; if (pb(1)) s.b.jump = true; if (pb(2)) s.b.sk1 = true; if (pb(3)) s.b.sk2 = true;
-      if (pb(4)) s.b.pot = true; if (pb(5) || pb(6) || pb(7)) s.b.dash = true; if (pb(9) || pb(8)) s.b.menu = true;
+      if (pb(4)) s.b.pot = true; if (pb(6)) s.b.mpot = true; if (pb(5) || pb(7)) s.b.dash = true; if (pb(9) || pb(8)) s.b.menu = true;
     }
     // on-screen touch controls -> player 1
     if (typeof TouchPad !== 'undefined' && TouchPad.on) {

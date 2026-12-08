@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/ui/icon-192.png">
 <title>Zenith Chronicles – Gamepad</title>
-<link rel="stylesheet" href="css/controller.css?v=0.15">
+<link rel="stylesheet" href="css/controller.css?v=0.16">
 </head>
 <body>
 <!-- Join screen: shown when the page is opened without a room code, or before connecting -->
@@ -32,13 +32,14 @@
     </div>
     <span id="conn">Connecting…</span>
     <span id="player"></span>
-    <div id="heroes"><button class="hero" data-c="zen"><img src="assets/ui/cs/zen_full.jpg" alt="">Zen</button><button class="hero" data-c="lyra"><img src="assets/ui/cs/lyra_full.jpg" alt="">Lyra</button><button class="hero" data-c="aelric"><img src="assets/ui/cs/aelric_full.jpg" alt="">Aelric</button><button class="hero" data-c="kael"><img src="assets/ui/cs/kael_full.jpg" alt="">Kael</button></div>
+    <div id="heroes"><button class="hero" data-c="zen"><img src="assets/ui/cs/zen_full.jpg" alt="">Zen</button><button class="hero" data-c="lyra"><img src="assets/ui/cs/lyra_full.jpg" alt="">Lyra</button><button class="hero" data-c="aelric"><img src="assets/ui/cs/aelric_full.jpg" alt="">Aelric</button><button class="hero" data-c="darius"><img src="assets/ui/cs/darius_full.jpg" alt="">Darius</button><button class="hero" data-c="nyx"><img src="assets/ui/cs/nyx_full.jpg" alt="">Nyx</button></div>
     <button id="layout" class="small">✎ Layout</button>
     <button id="menu" class="small">☰ Menu</button>
   </div>
   <div id="stick"><div id="knob"></div></div>
   <div id="buttons">
     <div class="btn" id="b-pot" data-b="8"><span id="potc">3</span></div>
+    <div class="btn" id="b-mpot" data-b="128"><span id="mpotc">1</span></div>
     <div class="btn" id="b-sk1" data-b="2"><i class="cd"></i></div>
     <div class="btn" id="b-sk2" data-b="4"><i class="cd"></i></div>
     <div class="btn" id="b-jump" data-b="32"></div>
@@ -56,8 +57,8 @@
   <div id="rotate">↻ Turn your phone sideways</div>
 </div>
 
-<script src="js/lib/peerjs.min.js?v=0.15"></script>
-<script src="js/padlayout.js?v=0.15"></script>
-<script src="js/controller.js?v=0.15"></script>
+<script src="js/lib/peerjs.min.js?v=0.16"></script>
+<script src="js/padlayout.js?v=0.16"></script>
+<script src="js/controller.js?v=0.16"></script>
 </body>
 </html>

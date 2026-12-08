@@ -28,6 +28,7 @@ var TouchPad = {
       '<div id="t-menu" data-b="16">☰</div>' +
       '<div id="t-btns">' +
         '<div class="tb" id="t-pot" data-b="8"><span id="t-potc">3</span></div>' +
+        '<div class="tb" id="t-mpot" data-b="128"><span id="t-mpotc">1</span></div>' +
         '<div class="tb" id="t-sk1" data-b="2"><i class="cd"></i><em>18</em></div>' +
         '<div class="tb" id="t-sk2" data-b="4"><i class="cd"></i><em>35</em></div>' +
         '<div class="tb" id="t-jump" data-b="32"></div>' +
@@ -36,7 +37,7 @@ var TouchPad = {
       '</div>';
     document.body.appendChild(el);
     var self = this;
-    this.layout = new PadEditor({ key: 'zc-pad-touch', ids: ['t-stick', 't-menu', 't-atk', 't-dash', 't-jump', 't-sk1', 't-sk2', 't-pot'],
+    this.layout = new PadEditor({ key: 'zc-pad-touch', ids: ['t-stick', 't-menu', 't-atk', 't-dash', 't-jump', 't-sk1', 't-sk2', 't-pot', 't-mpot'],
       alphaEl: el, dim: true,
       onStart: function () { self.releaseAll(); },
       onEnd: function () { if (self.onEditEnd) self.onEditEnd(); } });
@@ -153,6 +154,8 @@ var TouchPad = {
     this.cd('t-sk2', h.cd2 / SK.sk2.cd, h.mp < SK.sk2.mp);
     document.getElementById('t-potc').textContent = h.potions;
     document.getElementById('t-pot').classList.toggle('nomp', h.potions === 0);
+    document.getElementById('t-mpotc').textContent = h.mpots || 0;
+    document.getElementById('t-mpot').classList.toggle('nomp', !h.mpots);
   },
   cd: function (id, frac, nomp) {
     var el = document.getElementById(id), c = el.querySelector('.cd');

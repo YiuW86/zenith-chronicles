@@ -4,7 +4,7 @@
 //  - picks the nearest monster; Zen closes in with his sword, Lyra and Aelric keep their distance and shoot
 //  - uses skills when they pay off (several foes close together, a boss, a clean line)
 //  - steps out of telegraphed areas, jumps ice spikes, dashes away from wind-ups (not always: it is a helper, not a robot)
-//  - drinks a potion when low, follows player 1 between fights and around town, never takes exits or talks to villagers
+//  - drinks a potion when low (HP first, then MP), follows player 1 between fights and around town, never takes exits or talks to villagers
 var AI = {
   think: function (h, dt) {
     var b = h.brain || (h.brain = {});
@@ -43,6 +43,7 @@ var AI = {
 
     // potion when low
     if (h.hp < h.maxhp * 0.35 && h.potions > 0 && b.potT <= 0 && h.potCd <= 0) { P.held.pot = true; b.potT = 2; }
+    else if (h.mp < h.maxmp * 0.2 && h.mpots > 0 && b.potT <= 0 && h.potCd <= 0 && G.enemies.length) { P.held.mpot = true; b.potT = 4; }
 
     // 1. danger first
     if (this.avoid(h, P, b)) return;

@@ -1,6 +1,6 @@
 // Character screen (opens with the Menu button): the hero's art, stats, equipment and skills,
 // with the Equipment / Skills / Stats / Items / Quests / Options tabs on the left.
-// The ◀ ▶ arrows on the name plate go through the heroes (Zen, Lyra, Aelric, Kael): a companion's or the other
+// The ◀ ▶ arrows on the name plate go through the heroes (Zen, Lyra, Aelric, Darius, Nyx): a companion's or the other
 // player's hero shows its own stats, and ⚔ "Play as" takes that hero over (the old one carries on as a companion).
 // Equipment: ⚔ on a slot lists the fitting bag items with their stat changes, ⚔ equips one.
 // Skills: ⚔ on a skill's chips unlocks it with skill points, puts it on skill button 1 or 2, or ranks it up.
@@ -258,6 +258,8 @@ var CharScreen = {
     }).join('') + (more > 0 ? '<p class="cs-note">… and ' + more + ' more</p>' : '');
     return this.box('Items', '<div class="cs-skline"><img src="assets/ui/potion.png"><div><b>Red Potion × ' + h.potions +
       '</b><p>Restores 45% of max HP. Monsters sometimes drop one; the merchant sells them.</p></div></div>' +
+      '<div class="cs-skline"><img src="assets/ui/mpotion.png"><div><b>Blue Potion × ' + (h.mpots || 0) +
+      '</b><p>Restores 50% of max MP. Rarer than the red ones; the merchant sells them too.</p></div></div>' +
       '<div class="cs-gold">Gold: <b>' + G.gold + ' g</b> · Bag: ' + G.bag.length + ' / ' + Loot.BAG_MAX + '</div>' +
       '<div class="cs-bag">' + (bag || '<p class="cs-note">The bag is empty. Monsters drop gear; equip it in the Equipment tab, sell it to the merchant in town.</p>') + '</div>', 'cs-full');
   },

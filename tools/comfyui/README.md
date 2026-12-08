@@ -143,7 +143,7 @@ python3 tools/comfyui/import_sheet.py ComfyUI/output/zc/sheet_00001_.png knight 
 
 | Option | What it does |
 |---|---|
-| `--height 125` | The idle height in game pixels. The hero is 125, Lyra 147, Kael 127. |
+| `--height 125` | The idle height in game pixels. The hero is 125, Lyra 147, Darius 128, Nyx 118. |
 | `--match hero` | Pulls the colours toward an existing atlas, so the new sprite sits well beside the others. `--match-strength 0` turns it off. |
 | `--only idle,walk` | Keeps only some animations. |
 | `--rename` | Changes the animation names. |

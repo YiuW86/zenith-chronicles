@@ -1,7 +1,7 @@
 // Loot (gear with rarities, gold) and saving.
 //
 // Gear: one piece per slot — 0 weapon, 1 head, 2 cloak, 3 body, 4 hands, 5 feet. A weapon belongs to one hero
-// (sword, staff, bow, greatsword); the other slots fit every hero. An item is
+// (sword, staff, bow, greatsword, daggers); the other slots fit every hero. An item is
 //   { uid, slot, cls (weapons only), name, r (rarity 0-3), lv (item level), bonus: { stat: value } }
 // and is drawn with the viewing hero's icon for its slot, framed in its rarity colour
 // (`color` on the game screen, the darker `ink` on the parchment menus).
@@ -16,7 +16,7 @@ var Loot = {
   SLOTS: ['Weapon', 'Head', 'Cloak', 'Body', 'Hands', 'Feet'],
   BAG_MAX: 40,
   NOUN: {
-    weapon: { zen: ['Sword', 'Blade', 'Longsword'], lyra: ['Staff', 'Rod', 'Wand'], aelric: ['Bow', 'Longbow', 'Recurve'], kael: ['Greatsword', 'Cleaver', 'Claymore'] },
+    weapon: { zen: ['Sword', 'Blade', 'Longsword'], lyra: ['Staff', 'Rod', 'Wand'], aelric: ['Bow', 'Longbow', 'Recurve'], darius: ['Greatsword', 'Cleaver', 'Claymore'], nyx: ['Dagger', 'Kris', 'Stiletto'] },
     1: ['Helm', 'Hood', 'Circlet', 'Cap'], 2: ['Cloak', 'Mantle', 'Scarf', 'Cape'], 3: ['Armor', 'Tunic', 'Robe', 'Mail'],
     4: ['Gloves', 'Gauntlets', 'Grips', 'Bracers'], 5: ['Boots', 'Greaves', 'Treads', 'Sandals']
   },
@@ -116,7 +116,30 @@ var Save = {
   N: 3, slot: 0,
   key: function (n) { return 'zc-save-' + n; },
   read: function (n) {
-    try { var s = localStorage.getItem(this.key(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+    try { var s = localStorage.getItem(this.key(n)); return s ? this.migrate(JSON.parse(s)) : null; } catch (e) { return null; }
+  },
+  // older saves: Kael (the Shadow Berserker) has left; Darius takes his place with the same level and gear.
+  // His learned skills become skill points to spend on Darius's own.
+  migrate: function (d) {
+    var gear = function (it) {
+      if (!it || it.cls !== 'kael') return;
+      it.cls = 'darius';
+      if (it.name === 'Dreadcleaver') { it.name = CLASSES.darius.equip[0].name; it.desc = CLASSES.darius.equip[0].desc; }
+    };
+    var hero = function (h) {
+      if (!h) return;
+      (h.gear || []).forEach(gear);
+      if (h.cls !== 'kael') return;
+      var back = 0, id;
+      for (id in h.learned || {}) if (h.learned[id]) back += id === 'roar' ? 2 : 1;
+      for (id in h.rank || {}) back += h.rank[id] || 0;
+      h.cls = 'darius'; h.sp = (h.sp || 0) + back; h.learned = {}; h.rank = {}; h.loadout = CLASSES.darius.start.slice();
+    };
+    (d.party || []).forEach(hero);
+    if (d.bench && d.bench.kael) { d.bench.darius = d.bench.darius || d.bench.kael; delete d.bench.kael; }
+    for (var c in d.bench || {}) hero(d.bench[c]);
+    (d.bag || []).forEach(gear);
+    return d;
   },
   write: function (party) {
     if (!this.slot) return false;

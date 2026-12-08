@@ -37,7 +37,8 @@ button.small { font-size: 16px; padding: 6px 16px; }
 #b-sk1 { right: 52%; bottom: 31%; width: 25%; height: 25%; background-image: url(../assets/ui/ctl_sk1.png); }
 #b-sk2 { right: 30%; bottom: 52%; width: 25%; height: 25%; background-image: url(../assets/ui/ctl_sk2.png); }
 #b-pot { right: 62%; bottom: 62%; width: 19%; height: 19%; background-image: url(../assets/ui/ctl_pot.png); }
-#b-pot span { position: absolute; right: -4px; bottom: -4px; min-width: 26px; height: 26px; border-radius: 13px; background: #3b2410; border: 2px solid #c99a4a; font: bold 15px/22px Georgia; text-align: center; }
+#b-mpot { right: 40%; bottom: 79%; width: 19%; height: 19%; background-image: url(../assets/ui/ctl_mpot.png); }
+#b-pot span, #b-mpot span { position: absolute; right: -4px; bottom: -4px; min-width: 26px; height: 26px; border-radius: 13px; background: #3b2410; border: 2px solid #c99a4a; font: bold 15px/22px Georgia; text-align: center; }
 .cd { position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; background: rgba(0,0,0,0.6); display: none; }
 .btn.nomp { filter: grayscale(0.8) brightness(0.6); }
 

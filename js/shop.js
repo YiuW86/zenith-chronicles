@@ -3,7 +3,7 @@
 // The stock is new every time the party comes back to town, at the party's level.
 var Shop = {
   hero: null, col: 0, sel: [0, 0], stock: [], onClose: null, msg: '',
-  POTION: 40,
+  POTION: 40, MPOTION: 45,
   $: function (id) { return document.getElementById(id); },
 
   restock: function () {
@@ -21,14 +21,15 @@ var Shop = {
     if (!this.stock.length) this.restock();
     this.render();
   },
-  buyList: function () { return [{ potion: true }].concat(this.stock); },
+  buyList: function () { return [{ potion: true }, { potion: true, mp: true }].concat(this.stock); },
   sellList: function () { return G.bag.slice().sort(function (a, b) { return a.slot - b.slot || b.r - a.r; }); },
 
   row: function (x, i, col) {
     var h = this.hero, on = i === this.sel[col] && col === this.col, tap = 'shop:' + col + ':' + i;
     if (x.potion) {
-      return '<div class="sh-row' + (on ? ' focus' : '') + '" data-tap="' + tap + '"><img src="assets/ui/potion.png"><div><b>Red Potion</b> <small>for ' + CLASSES[h.cls].name +
-        ' · ' + h.potions + ' / 9</small><p>Restores 45% of max HP.</p></div><em>' + this.POTION + ' g</em></div>';
+      return '<div class="sh-row' + (on ? ' focus' : '') + '" data-tap="' + tap + '"><img src="assets/ui/' + (x.mp ? 'mpotion' : 'potion') + '.png"><div><b>' + (x.mp ? 'Blue' : 'Red') +
+        ' Potion</b> <small>for ' + CLASSES[h.cls].name + ' · ' + (x.mp ? h.mpots || 0 : h.potions) + ' / 9</small><p>Restores ' + (x.mp ? '50% of max MP' : '45% of max HP') + '.</p></div><em>' +
+        (x.mp ? this.MPOTION : this.POTION) + ' g</em></div>';
     }
     var fits = Loot.fits(x, h.cls), cmp = fits ? Loot.diffText(x, h.gear[x.slot]) : '<span>' + CLASSES[x.cls].name + '\'s weapon</span>';
     var price = col === 0 ? Loot.price(x) : Loot.value(x);
@@ -58,9 +59,10 @@ var Shop = {
     if (this.col === 0) {
       var x = this.buyList()[this.sel[0]]; if (!x) return;
       if (x.potion) {
-        if (h.potions >= 9) { this.msg = CLASSES[h.cls].name + ' can\'t carry more potions.'; Sfx.play('select'); }
-        else if (G.gold < this.POTION) { this.msg = 'Not enough gold.'; Sfx.play('select'); }
-        else { G.gold -= this.POTION; h.potions++; this.msg = 'A Red Potion for ' + CLASSES[h.cls].name + '!'; Sfx.play('potion'); }
+        var key = x.mp ? 'mpots' : 'potions', cost = x.mp ? this.MPOTION : this.POTION;
+        if ((h[key] || 0) >= 9) { this.msg = CLASSES[h.cls].name + ' can\'t carry more of those.'; Sfx.play('select'); }
+        else if (G.gold < cost) { this.msg = 'Not enough gold.'; Sfx.play('select'); }
+        else { G.gold -= cost; h[key] = (h[key] || 0) + 1; this.msg = 'A ' + (x.mp ? 'Blue' : 'Red') + ' Potion for ' + CLASSES[h.cls].name + '!'; Sfx.play('potion'); }
       } else {
         var p = Loot.price(x);
         if (G.gold < p) { this.msg = 'Not enough gold.'; Sfx.play('select'); }

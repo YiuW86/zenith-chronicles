@@ -14,7 +14,7 @@ with a **phone as the gamepad** (scan a QR code — no app needed).
    On iPhone (no fullscreen for web pages) use **Share → Add to Home Screen** and open the pad from the home screen;
    on Android "Add to Home screen"/"Install app" works too. The pad remembers the last room code.
 4. Press ⚔ to start and **choose a save** (3 save slots): *Continue* a saved game, or *New game*.
-5. For a new game, **choose your hero** with ◀ ▶ (Zen, Lyra, Aelric or Kael — on a touch screen tap the arrows or a card).
+5. For a new game, **choose your hero** with ◀ ▶ (Zen, Lyra, Aelric, Darius or Nyx — on a touch screen tap the arrows or a card).
    The adventure begins in **Zenithia Town**.
 
 ### Saving
@@ -30,7 +30,7 @@ to the state it had when it set out.
 
 Two phones can join the same room: the first phone is player 1, the second is player 2 (on the phone or tablet
 app, the person holding it is player 1 and a phone that scans the QR code is player 2). Each player chooses
-**Zen, Lyra, Aelric or Kael** — two different heroes. Player 2 can also join (or leave) at any time during the game,
+**Zen, Lyra, Aelric, Darius or Nyx** — two different heroes. Player 2 can also join (or leave) at any time during the game,
 also in a saved game: they take back their saved hero.
 
 - Choose on the hero-select screen (◀▶, ⚔ ready), or anytime with the **hero buttons at the top of the phone pad**,
@@ -44,11 +44,15 @@ also in a saved game: they take back their saved hero.
 | Stick | Arrows / WASD | Arrows | Move (and menu navigation) |
 | ⚔ Sword | J / Enter | OK | Attack (press up to 3× for a combo) — also in the air and out of a dash; talk, confirm |
 | Jump | Space / 1 | Ch+ | Jump – the hero leaps up; press again in the air for a **double jump**. Ground attacks, bites and breath pass under a hero in the air |
-| Dash | Shift / I / 2 | Ch- / Blue | Dash – quick dodge, the hero can't be hit while dashing (no cooldown). In the air: one **air dash** per jump, straight ahead at the same height |
-| ❄ Blue | K | Red | Skill button 1 (at first: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow**, Kael **Shadow Rend**) |
-| 🔥 Fire | L | Green | Skill button 2 (at first: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain**, Kael **Voidbreaker**) |
-| Potion | H / P | Yellow | Drink a potion (heals 45%) |
+| Dash | Shift / I / 2 | Ch- | Dash – quick dodge, the hero can't be hit while dashing (no cooldown). In the air: one **air dash** per jump, straight ahead at the same height |
+| ❄ Blue | K | Red | Skill button 1 (at first: Zen **Crescent Slash**, Lyra **Arcane Vortex**, Aelric **Gale Arrow**, Darius **Shadow Cleave**, Nyx **Shadow Slash**) |
+| 🔥 Fire | L | Green | Skill button 2 (at first: Zen **Flame Burst**, Lyra **Crystal Storm**, Aelric **Arrow Rain**, Darius **Wrath of the Abyss**, Nyx **Twin Execution**) |
+| Potion | H / P | Yellow | Drink a red potion (heals 45% of HP) |
+| MP potion | U / O / 3 | Blue | Drink a blue potion (restores 50% of MP) |
 | ☰ Menu | Esc / M | Back | Character screen (pause) |
+
+**Dash attacks:** Darius attacks out of a dash with a spinning slash that hits all around him; Nyx with a slash that
+cuts through what is ahead.
 
 **Air time:** jump and attack — every hit you land in the air lifts your hero a little and holds them up for a moment,
 so you can keep a combo going up there, **up to 4 hits per jump** (gold diamonds over the hero's head show how many
@@ -56,7 +60,7 @@ are used). An attack in the air that hits nothing — or a hit past the fourth �
 resets the count. A swing that hits several monsters counts once; shots and skills count too (a shot that lands while
 the hero is still up catches them again).
 
-USB/Bluetooth gamepads also work (A attack, B jump, RB/triggers dash, X/Y skills, LB potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns. The skill buttons on the phone, the touch controls and the HUD show the icons of the skills you put on them.
+USB/Bluetooth gamepads also work (A attack, B jump, RB/RT dash, X/Y skills, LB potion, LT MP potion, Start menu). The phone vibrates when your hero is hit and shows HP/MP, potions and skill cooldowns. The skill buttons on the phone, the touch controls and the HUD show the icons of the skills you put on them.
 
 **Your own button layout (phone):** both phone gamepads can be rearranged (`js/padlayout.js`):
 - the phone gamepad page (QR code): tap **✎ Layout** at the top;
@@ -72,10 +76,10 @@ on its side of the screen, so it can be moved to the right and the buttons to th
 
 A party is at most **3 heroes**. The free places go to heroes nobody picked, who fight controlled by the game
 (`js/ai.js`): with one player two companions come along, with two players one does; the fourth hero rests in town.
-Two players can never pick the same hero. A companion uses the same moves as a player — Zen and Kael
+Two players can never pick the same hero. A companion uses the same moves as a player — Zen, Darius and Nyx
 close in with combos, Lyra and Aelric keep their distance and shoot — uses its skills on groups and bosses, steps out
 of glowing danger areas, jumps ice spikes and incoming shots, dashes away from wind-ups (not every time), drinks a
-potion when low and follows player 1 around town and between waves. It levels up with the party.
+potion when low on HP (and a blue one when out of MP) and follows player 1 around town and between waves. It levels up with the party.
 Its HUD panel has a green frame and "CPU" next to the name.
 
 - Taking over: pick a companion's hero (pad buttons, or ◀ ▶ + ⚔ in the menu) and you swap places — your old hero
@@ -90,7 +94,7 @@ Its HUD panel has a green frame and "CPU" next to the name.
 `https://<user>.github.io/<repo>/apk/ZenithChronicles.apk`. Open it on the device and allow "install unknown apps".
 
 - **Phones / tablets:** the controls are on the screen — a floating stick on the left (it centres where your thumb
-  lands), ⚔ attack, jump, dash, the two skills and the potion on the right, ☰ menu at the top. Tap the screen to
+  lands), ⚔ attack, jump, dash, the two skills and the red and blue potions on the right, ☰ menu at the top. Tap the screen to
   start / continue. The Android Back button opens and closes the menu. The phone vibrates when your hero is hit.
 - **Android TV:** it also appears in the TV launcher; play with the remote or a gamepad, or pair a phone with the QR code.
 - The whole game is inside the APK (works offline, apart from phone pairing). It's the same game files shown in a
@@ -133,8 +137,8 @@ fire and ice RES reduce fire and ice damage. Equipment bonuses are included in t
   or Legendary. A drop glows in its rarity colour: **Common** (white), **Rare** (blue, +1 bonus stat), **Epic**
   (purple, +2) and **Legendary** (orange, +3), each stronger than the one before. Its level follows the area (and the
   party). Six slots: weapon, head, cloak, body, hands, feet; a weapon belongs to one hero (sword, staff, bow,
-  greatsword), the rest fit everybody. The shared bag holds 40 pieces; when it is full, new drops are sold on the spot.
-- **The merchant** at the market stall in Zenithia Town buys and sells: Red Potions (40 g, up to 9 per hero), a
+  greatsword, daggers), the rest fit everybody. The shared bag holds 40 pieces; when it is full, new drops are sold on the spot.
+- **The merchant** at the market stall in Zenithia Town buys and sells: Red Potions (40 g) and Blue Potions (45 g) (up to 9 of each per hero), a
   weapon for each hero in the party and three other pieces, new stock every time the party comes back to town.
   ◀ ▶ switches between Buy and Sell, ▲ ▼ chooses, ⚔ buys or sells (on a touch screen: tap a row, tap it again),
   Menu leaves. The merchant pays a quarter of the shop price.
@@ -148,7 +152,8 @@ Each level up gives **1 skill point**. Every hero starts with two skills and can
 | Zen | Crescent Slash, Flame Burst | **Frost Vortex**: a storm of ice that drags foes in and hits them again and again | **Rising Valor**: the whole party deals 30% more damage for 10 s | **Shadow Pact**: costs 20% HP; 8 s of +50% damage and more critical hits |
 | Lyra | Arcane Vortex, Crystal Storm | **Sun Sigil**: a golden circle that heals every ally inside | **Shadow Familiar**: a shade hunts the nearest foe for 10 s | |
 | Aelric | Gale Arrow, Arrow Rain | **Shadow Step**: appears behind the nearest foe with a point-blank shot | **Nature's Ascent**: leaps high and looses a fan of seven glowing arrows | |
-| Kael | Shadow Rend, Voidbreaker | **Bloodrush**: costs 12% HP; 8 s of faster, harder swings | **Eclipse Roar**: foes around him freeze in terror (bosses only flinch) | |
+| Darius | Shadow Cleave, Wrath of the Abyss | **Earthbreaker**: crystal spikes burst up in a line ahead | **Berserker's Fury**: costs 12% HP; 8 s of faster, harder swings | **Rage Slash**: one enormous crescent that tears through everything ahead |
+| Nyx | Shadow Slash, Twin Execution | **Vanish**: 4 s untouchable in the smoke; the next hit is a critical strike for 50% more | **Nightfall**: shadow clones strike every foe nearby three times | **Blink Strike**: appears behind the nearest foe and strikes its back |
 
 A skill's level is 1 + one for every 3 hero levels + its rank (up to 3 ranks, 1 point each). Higher levels hit harder,
 and buffs and heals last longer or heal more. Any two learned skills can go on the two skill buttons.
@@ -162,10 +167,17 @@ and buffs and heals last longer or heal more. Any two learned skills can go on t
 - **Aelric** (Ranger, elf archer): ⚔ shoots fast arrows, the third in a row is a charged arrow that pierces;
   **Gale Arrow** (a piercing wind arrow trailing leaves, blue button) and **Arrow Rain** (a target circle in front of him
   where arrows keep falling, fire button). Regains MP over time. Unlocks Shadow Step and Nature's Ascent.
-- **Kael** (Shadow Berserker): a cursed greatsword — slower, wide and heavy swings, the third in a row a sweeping
-  shadow slash; **Shadow Rend** (a wave of shadow that cuts through the whole line) and **Voidbreaker** (the void erupts
-  around him and blasts foes away). Most HP and DEF, least speed. **Fury:** below half HP his blows hit 25% harder.
-  Unlocks Bloodrush and Eclipse Roar.
+- **Darius** (Abyssal Berserker): a greatsword — slower, wide and heavy swings, the third in a row brings the blade
+  down in a crystal eruption; out of a dash, a spinning slash. **Shadow Cleave** (a crescent of shadow that cuts through
+  the whole line) and **Wrath of the Abyss** (a shadow demon rises around him and blasts foes away). Most HP and DEF,
+  least speed. **Fury:** below half HP his blows hit 25% harder. Unlocks Earthbreaker, Berserker's Fury and Rage Slash.
+- **Nyx** (Shadow Assassin): twin daggers — quick, short cuts, the third in a row a rising double slash; her dash
+  turns her into smoke, and out of a dash she slashes through. **Shadow Slash** (dashes forward, cutting every foe she
+  passes) and **Twin Execution** (two whirling cuts all around). Fastest hero, most crits and evasion, less HP.
+  **Backstab:** a hit on a foe's back is always critical. Unlocks Vanish, Nightfall and Blink Strike.
+
+Saves from before v0.16 that had Kael (the Shadow Berserker, now retired) load with Darius in his place: same level and
+gear, his learned skills turned back into skill points.
 
 ## Content
 
@@ -249,9 +261,11 @@ pip install opencv-python-headless
 python3 tools/build_town.py art assets
 python3 tools/build_lyra_frost.py art assets     # Lyra's character screen, Frostfall background
 python3 tools/build_aelric_ui.py art assets      # Aelric's character screen art, equipment and skill icons
-python3 tools/build_kael_ui.py art assets        # Kael's character screen art, equipment and skill icons
 python3 tools/build_potion.py art assets         # potion bottle and potion button
-python3 tools/build_sprites.py art assets        # run last: (re)cuts every sprite atlas
+python3 tools/build_sprites.py art assets        # (re)cuts every sprite atlas
+python3 tools/build_darius_nyx.py art assets     # Darius and Nyx: sprites, portraits and effects from their two sheets each
+python3 tools/build_hero_ui.py art assets        # Darius's and Nyx's character screen art, select cards, equipment and skill icons (after build_darius_nyx)
+python3 tools/make_mp_potion.py assets/ui         # the blue MP potion and its button, from the red ones
 python3 tools/build_abyss.py                     # level 4: cave strip + floating islands (tiles), Dark Sorcerer, portrait
 python3 tools/build_music.py                     # level 4 music (needs ffmpeg): level track, boss track, gapless boss loop
 ```
@@ -263,8 +277,9 @@ and the ending's start are in `tools/build_music.py` and `js/music.js`.
 (including its stains and the soft ground shadows under the characters), floods it away from the borders, removes
 enclosed background pockets, separates each frame by its connected parts instead of fixed grid cells (so no slivers of
 neighbouring frames), and gives the outline a soft anti-aliased edge with the background colour un-mixed from it.
-The plant and demon sheets (grey checkerboard backgrounds) are handled the same way, and Kael's sheet (a dark purple
-gradient) gets its own background model: glowing effects keep their glow as soft transparency while the character stays solid.
+The plant and demon sheets (grey checkerboard backgrounds) are handled the same way, and sheets on a dark gradient get
+their own background model: glowing effects keep their glow as soft transparency while the character stays solid.
+Where a cut has to pass between overlapping figures, it can be a stepped line instead of a straight column.
 Figures that touch (cloaks, hair, effects overlapping the next pose) are split at the thinnest column between them. Each animation is aligned on the
 character's head or feet so it doesn't jitter.
 

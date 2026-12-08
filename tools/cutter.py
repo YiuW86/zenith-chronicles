@@ -47,7 +47,7 @@ class Sheet:
             bg = np.dstack([v, v, v])
             like = (sat < 22) & (lum > 160)
         elif kind == 'dark':
-            # smooth dark gradient (Kael): the background is whatever is smooth; sprites have black outlines,
+            # smooth dark gradient: the background is whatever is smooth; sprites have black outlines,
             # effects glow (their glow fades into the background and gets a soft alpha, see soft=True)
             gy, gx = np.gradient(nd.gaussian_filter(lum, 1.2))
             calm = np.hypot(gx, gy) < 2.2
@@ -209,8 +209,15 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012, soft=Fa
     if not k: return []
     idx = np.arange(1, k + 1)
     sizes = np.array(nd.sum(fg, lab, idx)); cents = nd.center_of_mass(fg, lab, idx)
+    H = fg.shape[0]
+    def line(c):
+        # a cut is a column, or a stepped line [(y_end, x), ...]: x holds for the rows above y_end (sheet coords)
+        if not isinstance(c, (list, tuple)): return c - x0
+        col = np.full((H, 1), c[-1][1] - x0)
+        for ye, cx in reversed(c): col[:max(0, ye - y0)] = cx - x0
+        return col
     if cuts:
-        xs = [0] + [c - x0 for c in cuts] + [x1 - x0]
+        xs = [0] + [line(c) for c in cuts] + [x1 - x0]
         # clip: cut the pixels at the given lines (glows that join neighbouring frames)
         runs = [(xs[i], xs[i + 1], clip and i > 0, clip and i < len(xs) - 2) for i in range(len(xs) - 1)]
     else:
@@ -220,14 +227,15 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012, soft=Fa
     for (a, b, sl, sr) in runs:
         # whole parts whose centre is in the run; where the run was cut between touching figures,
         # the parts crossing the cut are clipped at that column
-        mine = [i for i in idx if a <= cents[i - 1][1] < b]
+        am, bm = np.median(a), np.median(b)
+        mine = [i for i in idx if am <= cents[i - 1][1] < bm]
         sub = np.isin(lab, mine)
         if sl or sr:
             cross = np.zeros_like(fg)
             for i in idx:
                 if i in mine or sizes[i - 1] <= 400: continue
                 xs_ = np.where(lab == i)[1]
-                if xs_.min() < b and xs_.max() >= a: cross |= lab == i
+                if xs_.min() < np.max(b) and xs_.max() >= np.min(a): cross |= lab == i
             sub = sub | cross
             if sl: sub &= colx >= a
             if sr: sub &= colx < b
@@ -240,7 +248,7 @@ def strip(sheet, box, n, anchor='head', gap=4, cuts=None, minpart=0.012, soft=Fa
             for i, sl2 in enumerate(sl_):
                 if sl2 is None: continue
                 lo, hi = sl2[1].start, sl2[1].stop
-                if s2[i] < s2.max() * 0.2 and ((sl and lo <= a) or (sr and hi >= b)): sr_.append(i + 1)
+                if s2[i] < s2.max() * 0.2 and ((sl and lo <= np.max(a)) or (sr and hi >= np.min(b))): sr_.append(i + 1)
             keep = np.array([k_ for k_ in keep if k_ not in sr_])
         if not len(keep): continue          # only specks in this frame
         sub = np.isin(l2, keep)

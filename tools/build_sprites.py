@@ -231,28 +231,5 @@ pack('eyeorb', {
  'defeat': strip(D, (865, 945, 1530, 1018), 6, anchor=B),
 })
 
-# ======================================================================= Kael (dark gradient sheet, glowing effects)
-Sheet('kael', SRC, kind='dark', pockets=False)
-K = 'kael'; KS = 0.82
-ka = {
- 'idle':   strip(K, (20, 15, 735, 186), 5),
- 'walk':   strip(K, (790, 15, 1495, 186), 5),
- 'run':    strip(K, (15, 190, 748, 356), 5),
- 'jump':   strip(K, (780, 190, 1495, 356), 5),
- 'attack': strip(K, (15, 352, 1535, 532), 9, soft=True, cuts=[165, 312, 476, 652, 812, 990, 1166, 1352], clip=True),
- 'pose':   strip(K, (168, 545, 455, 718), 2),
- 'skill':  strip(K, (462, 538, 1525, 722), 5, soft=True, cuts=[650, 808, 1038, 1250], clip=True),
- 'hurt':   strip(K, (12, 722, 442, 860), 3),
- 'death':  strip(K, (442, 735, 1520, 860), 7, anchor=B),
-}
-pack('kael', {k: scale(v, KS) for k, v in ka.items()})
-pack('kael_portraits', {'face': strip(K, (12, 862, 702, 1012), 5, anchor=B)})
-pack('kael_fx', {
- 'burst':    scale(one(K, (18, 540, 168, 722), soft=True), 0.8),
- 'sword':    one(K, (692, 868, 878, 1000), keep='main'),
- 'slash':    one(K, (1072, 872, 1140, 1002), soft=True),
- 'flame':    one(K, (1136, 868, 1218, 1004), soft=True),
- 'vortex':   one(K, (1212, 880, 1348, 998), soft=True),
- 'sparkle':  one(K, (1346, 866, 1440, 1004), soft=True),
-})
+# Darius and Nyx: tools/build_darius_nyx.py
 print('sprites done')
